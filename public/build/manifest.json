@@ -4,7 +4,7 @@
     "src": "../kernelbridge-license/packages/react/src/kernelbridge-logo.png"
   },
   "resources/css/app.css": {
-    "file": "assets/app-B79PQAw_.css",
+    "file": "assets/app-BPwhx95e.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -13,7 +13,7 @@
     ]
   },
   "resources/js/account-license-activation.js": {
-    "file": "assets/account-license-activation-BrYWa0bv.js",
+    "file": "assets/account-license-activation-BQhC7spt.js",
     "name": "account-license-activation",
     "src": "resources/js/account-license-activation.js",
     "isEntry": true,
