@@ -71,6 +71,10 @@ class SyncEntityProcessorRegistry
         'supplier' => OperationalRecordProcessor::class,
         'workstation_bill' => OperationalRecordProcessor::class,
         'workstation_checkout' => OperationalRecordProcessor::class,
+        'invoice' => OperationalRecordProcessor::class,
+        'quotation' => OperationalRecordProcessor::class,
+        'service_inventory_usage' => OperationalRecordProcessor::class,
+        'service_inventory_return' => OperationalRecordProcessor::class,
     ];
 
     public function supports(?string $entity): bool

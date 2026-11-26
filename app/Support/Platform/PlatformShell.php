@@ -138,6 +138,7 @@ class PlatformShell
             ['label' => 'Synchronization', 'href' => route('platform.synchronization'), 'section' => 'Control', 'feature' => 'base', 'icon' => 'refresh-cw', 'permission' => 'view-synchronization'],
             ['label' => 'Alerts', 'href' => route('platform.notifications'), 'section' => 'Control', 'feature' => 'security alerts', 'icon' => 'bell-ring', 'permission' => 'view-alerts'],
             ['label' => 'Reports', 'href' => route('platform.reports'), 'section' => 'Insights', 'feature' => 'reports', 'icon' => 'bar-chart-3', 'permission' => 'export-reports'],
+            ['label' => 'Invoices and quotations', 'href' => route('platform.billing-documents'), 'section' => 'Insights', 'feature' => 'reports', 'icon' => 'files', 'permission' => 'export-reports'],
             ['label' => 'Production Overview', 'href' => route('platform.production', ['section' => 'all']), 'section' => 'Production', 'feature' => 'module:production', 'icon' => 'clipboard-list', 'permission' => 'view-production'],
             ['label' => 'Machines', 'href' => route('platform.production', ['section' => 'machines']), 'section' => 'Production', 'feature' => 'module:production', 'icon' => 'package-check', 'permission' => 'view-production'],
             ['label' => 'Items', 'href' => route('platform.production', ['section' => 'items']), 'section' => 'Production', 'feature' => 'module:production', 'icon' => 'package-check', 'permission' => 'view-production'],

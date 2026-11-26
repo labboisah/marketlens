@@ -105,6 +105,42 @@ class SynchronizedOperationalData
     }
 
     /** @return array<string, mixed> */
+    public function billingDocuments(int $businessId, ?int $branchId = null): array
+    {
+        $records = $this->records($businessId, [
+            'invoice',
+            'quotation',
+            'service_inventory_usage',
+            'service_inventory_return',
+        ], $branchId);
+        $invoices = $records->where('_entity', 'invoice')->sortByDesc('_occurred_at')->values();
+        $quotations = $records->where('_entity', 'quotation')->sortByDesc('_occurred_at')->values();
+        $usage = $records->where('_entity', 'service_inventory_usage')->sortByDesc('_occurred_at')->values();
+        $returns = $records->where('_entity', 'service_inventory_return')->sortByDesc('_occurred_at')->values();
+
+        return [
+            'invoices' => $invoices,
+            'quotations' => $quotations,
+            'inventory_usage' => $usage,
+            'inventory_returns' => $returns,
+            'summary' => [
+                'invoice_count' => $invoices->count(),
+                'issued_invoice_count' => $invoices->where('status', 'issued')->count(),
+                'outstanding_minor' => $invoices
+                    ->where('status', 'issued')
+                    ->sum(fn (array $invoice): int => max(0, (int) ($invoice['balance_minor'] ?? 0))),
+                'quotation_count' => $quotations->count(),
+                'accepted_quotation_count' => $quotations->where('status', 'accepted')->count(),
+                'usage_count' => $usage->count(),
+                'usage_quantity' => $usage->sum(fn (array $item): float => (float) ($item['quantity'] ?? 0)),
+                'return_count' => $returns->count(),
+                'returned_quantity' => $returns->sum(fn (array $item): float => (float) ($item['quantity'] ?? 0)),
+                'last_sync' => $records->max('_occurred_at'),
+            ],
+        ];
+    }
+
+    /** @return array<string, mixed> */
     public function shareholders(int $businessId, ?int $branchId = null): array
     {
         $records = $this->records($businessId, ['shareholder', 'share_class', 'share_ownership_transaction'], $branchId);

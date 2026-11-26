@@ -22,6 +22,7 @@ use App\Livewire\Platform\AccountLicenseActivationPage;
 use App\Livewire\Platform\Administration\Dashboard;
 use App\Livewire\Platform\Branches\BranchManagementPage;
 use App\Livewire\Platform\Branches\MultiBranchMonitoringPage;
+use App\Livewire\Platform\BillingDocuments\BillingDocumentsMonitoringPage;
 use App\Livewire\Platform\Customers\CustomerDebtMonitoringPage;
 use App\Livewire\Platform\Devices\DeviceActivationPage;
 use App\Livewire\Platform\Expenses\ExpenseMonitoringPage;
@@ -136,6 +137,7 @@ Route::middleware(['auth', 'verified', 'account.active', 'legal.accepted', 'onbo
     Route::get('/expenses', ExpenseMonitoringPage::class)->middleware('feature.available:expenses,reports')->name('platform.expenses');
     Route::get('/customers/debts', CustomerDebtMonitoringPage::class)->middleware('feature.available:customer debts,reports')->name('platform.customer-debts');
     Route::get('/purchases', PurchaseMonitoringPage::class)->middleware('feature.available:purchases,suppliers,reports')->name('platform.purchases');
+    Route::get('/billing-documents', BillingDocumentsMonitoringPage::class)->middleware('feature.available:reports')->name('platform.billing-documents');
     Route::get('/staff/performance', StaffPerformanceMonitoringPage::class)->middleware('feature.available:cashier shifts,reports,staff accountability')->name('platform.staff-performance');
     Route::get('/branches/monitoring', MultiBranchMonitoringPage::class)->name('platform.branch-monitoring');
     Route::get('/branches', BranchManagementPage::class)->name('platform.branches');

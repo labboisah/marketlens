@@ -165,6 +165,45 @@ it('accepts a valid signed batch and dispatches processing to the sync queue', f
     Queue::assertPushed(ProcessSyncBatch::class);
 });
 
+it('accepts and exposes invoices quotations and service inventory usage for the selected branch', function (): void {
+    Queue::fake();
+    [$business, $branch, $device, $credential] = syncIntakeFixture();
+    $entities = ['invoice', 'quotation', 'service_inventory_usage', 'service_inventory_return'];
+    $records = array_map(function (string $entity): array {
+        $uuid = (string) Str::uuid();
+
+        return [
+            'entity' => $entity,
+            'record_uuid' => $uuid,
+            'operation' => 'update',
+            'version' => 1,
+            'idempotency_key' => $entity.'-'.$uuid,
+            'occurred_at' => now()->toISOString(),
+            'payload' => ['uuid' => $uuid, 'status' => 'issued', 'quantity' => 2],
+        ];
+    }, $entities);
+    $envelope = syncEnvelope($business, $branch, $device, $records);
+    $body = json_encode($envelope, JSON_THROW_ON_ERROR);
+
+    signedSyncRequest($this, 'POST', route('api.v1.sync.batches.store'), $credential, $body)
+        ->assertOk()
+        ->assertJsonPath('data.status', 'accepted')
+        ->assertJsonCount(4, 'data.accepted');
+
+    $monitor = User::factory()->create();
+    $monitor->ownedBusinesses()->attach($business->id, ['role' => 'owner']);
+    $this->actingAs($monitor)
+        ->getJson(route('api.v1.monitoring.billing-documents', [
+            'business_uuid' => $business->uuid,
+            'branch_uuid' => $branch->uuid,
+        ]))
+        ->assertOk()
+        ->assertJsonPath('data.summary.invoice_count', 1)
+        ->assertJsonPath('data.summary.quotation_count', 1)
+        ->assertJsonPath('data.summary.usage_count', 1)
+        ->assertJsonPath('data.summary.return_count', 1);
+});
+
 it('returns the same receipt for duplicate batches without duplicating records', function (): void {
     Queue::fake();
     [$business, $branch, $device, $credential] = syncIntakeFixture();

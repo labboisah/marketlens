@@ -62,6 +62,7 @@ Route::prefix('v1')->middleware(['api.version', 'throttle:api'])->group(function
         Route::get('/dashboard', [MonitoringController::class, 'dashboard'])->name('dashboard');
         Route::get('/branches', [MonitoringController::class, 'branches'])->name('branches');
         Route::get('/services', [MonitoringController::class, 'services'])->name('services');
+        Route::get('/billing-documents', [MonitoringController::class, 'billingDocuments'])->name('billing-documents');
         Route::get('/shareholders', [MonitoringController::class, 'shareholders'])->name('shareholders');
         // Extended services monitoring endpoints for Monitoring App
         Route::prefix('services')->group(function (): void {

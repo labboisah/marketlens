@@ -46,6 +46,13 @@ class MonitoringController extends Controller
         ]);
     }
 
+    public function billingDocuments(Request $request, SynchronizedOperationalData $synchronizedData): SuccessResource
+    {
+        [$business, $branch] = $this->businessAndBranch($request);
+
+        return new SuccessResource($synchronizedData->billingDocuments($business->id, $branch?->id));
+    }
+
     public function shareholders(Request $request, ModuleAccessService $moduleAccess, SynchronizedOperationalData $synchronizedData): SuccessResource
     {
         [$business, $branch] = $this->businessAndBranch($request);
