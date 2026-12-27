@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Support\Observability\SensitiveDataSanitizer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 
 uses(RefreshDatabase::class);
 
@@ -131,4 +132,13 @@ it('redacts credentials and raw authorization metadata before logging', function
         ->and($sanitized['device_credential'])->toBe('[redacted]')
         ->and($sanitized['database_password'])->toBe('[redacted]')
         ->and($sanitized['safe_count'])->toBe(3);
+});
+
+it('skips completion logs for unmatched probe requests', function (): void {
+    Log::spy();
+    $probePath = '/'.str_repeat('x', 4096);
+
+    $this->get($probePath)->assertNotFound();
+
+    Log::shouldNotHaveReceived('info');
 });

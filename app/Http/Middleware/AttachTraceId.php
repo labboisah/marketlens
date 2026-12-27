@@ -60,10 +60,14 @@ class AttachTraceId
 
     private function logRequest(Request $request, Response $response, int $durationMs, string $traceId): void
     {
+        if ($request->route() === null && $response->getStatusCode() === 404) {
+            return;
+        }
+
         $context = $this->sanitizer->sanitize([
             'trace_id' => $traceId,
             'method' => $request->method(),
-            'path' => '/'.ltrim($request->path(), '/'),
+            'path' => $request->route()?->uri() ?? 'unmatched',
             'route' => $request->route()?->getName(),
             'status' => $response->getStatusCode(),
             'duration_ms' => $durationMs,
