@@ -15,9 +15,17 @@ class BusinessLicenseEntitlementService
 
     public function isActive(BusinessLicenseAssociation $license): bool
     {
-        return in_array(strtolower($license->status), ['active', 'trial'], true)
-            && (! $license->expires_at || $license->expires_at->isFuture())
-            && (! $license->grace_expires_at || $license->grace_expires_at->isFuture());
+        $status = strtolower($license->status);
+
+        if (! in_array($status, ['active', 'trial', 'grace'], true)) {
+            return false;
+        }
+
+        $effectiveExpiry = $status === 'grace'
+            ? ($license->grace_expires_at ?? $license->expires_at)
+            : $license->expires_at;
+
+        return $effectiveExpiry === null || $effectiveExpiry->isFuture();
     }
 
     public function businessHasActiveLicense(Business $business): bool

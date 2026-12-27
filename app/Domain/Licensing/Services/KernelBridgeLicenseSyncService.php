@@ -161,18 +161,19 @@ class KernelBridgeLicenseSyncService
         }
 
         $this->assertApiTokenConfigured('license');
+        $apiBaseUrl = rtrim((string) config('kernelbridge.api_url'), '/');
 
         $subscription = $this->platformRequest(
             fn (): array => $this->platformClient->subscriptionStatus(
                 $license->subscription_uuid,
-                (string) data_get($license->provider_metadata, 'api_base_url', config('kernelbridge.api_url')),
+                $apiBaseUrl,
             ),
             'license',
         );
         $entitlements = $this->platformRequest(
             fn (): array => $this->platformClient->entitlements(
                 $license->subscription_uuid,
-                (string) data_get($license->provider_metadata, 'api_base_url', config('kernelbridge.api_url')),
+                $apiBaseUrl,
             ),
             'license',
         );
@@ -184,6 +185,10 @@ class KernelBridgeLicenseSyncService
         }
 
         $refreshed = $this->projectionService->refreshEntitlements($license, $subscription, $entitlements);
+        $metadata = (array) $refreshed->provider_metadata;
+        $metadata['api_base_url'] = $apiBaseUrl;
+        $refreshed->forceFill(['provider_metadata' => $metadata])->save();
+        $refreshed->refresh();
         app(ModuleAccessService::class)->forget($business);
 
         return $refreshed;

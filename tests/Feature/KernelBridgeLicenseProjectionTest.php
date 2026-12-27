@@ -78,3 +78,35 @@ it('prevents a second MarketLens business license projection for the same busine
         'entitlements' => ['mode_sales' => true],
     ]))->toThrow(ValidationException::class);
 });
+
+it('keeps KernelBridge entitlements available through a valid grace period only', function (): void {
+    $business = Business::query()->create([
+        'name' => 'Grace Period Market',
+        'status' => \App\Enums\BusinessStatus::Active,
+        'onboarding_status' => 'completed',
+        'email' => 'grace@example.test',
+        'phone' => '08000000002',
+    ]);
+    $license = \App\Domain\Licensing\Models\BusinessLicenseAssociation::query()->create([
+        'business_id' => $business->id,
+        'provider' => 'kernelbridge',
+        'product_code' => 'MARKETLENS',
+        'license_uuid' => 'lic_grace_period',
+        'subscription_uuid' => 'sub_grace_period',
+        'status' => 'grace',
+        'expires_at' => now()->subDay(),
+        'grace_expires_at' => now()->addDays(3),
+        'entitlements' => ['mode_production' => true],
+    ]);
+    $entitlements = app(\App\Domain\Licensing\Services\BusinessLicenseEntitlementService::class);
+
+    expect($entitlements->isActive($license))->toBeTrue()
+        ->and(collect($entitlements->featureCatalog($business))
+            ->firstWhere('key', 'marketlens.feature.production.staff-participation')['available'])->toBeTrue();
+
+    $license->forceFill(['grace_expires_at' => now()->subSecond()])->save();
+
+    expect($entitlements->isActive($license->refresh()))->toBeFalse()
+        ->and(collect($entitlements->featureCatalog($business))
+            ->firstWhere('key', 'marketlens.feature.production.staff-participation')['available'])->toBeFalse();
+});

@@ -365,8 +365,9 @@ it('explains the required account-link scope when the configured credential is u
 });
 
 it('refreshes entitlements on the existing business license projection', function (): void {
+    config(['kernelbridge.api_url' => 'https://current-kernelbridge.test/api/v1']);
     Http::fake([
-        '*/subscriptions/status*' => Http::response([
+        'current-kernelbridge.test/api/v1/subscriptions/status*' => Http::response([
             'success' => true,
             'data' => [
                 'uuid' => 'sub_refresh',
@@ -376,7 +377,7 @@ it('refreshes entitlements on the existing business license projection', functio
                 'grace_ends_at' => null,
             ],
         ]),
-        '*/entitlements*' => Http::response([
+        'current-kernelbridge.test/api/v1/entitlements*' => Http::response([
             'success' => true,
             'data' => [
                 'subscription_uuid' => 'sub_refresh',
@@ -403,6 +404,7 @@ it('refreshes entitlements on the existing business license projection', functio
         'subscription_uuid' => 'sub_refresh',
         'status' => 'active',
         'entitlements' => ['max_server_installations' => 1],
+        'provider_metadata' => ['api_base_url' => 'https://stale-kernelbridge.test/api/v1'],
     ]);
 
     $refreshed = app(KernelBridgeLicenseSyncService::class)->refreshEntitlements($business);
@@ -410,9 +412,11 @@ it('refreshes entitlements on the existing business license projection', functio
     expect($refreshed->id)->toBe($license->id)
         ->and($refreshed->entitlements)->toBe(['max_server_installations' => 2])
         ->and($refreshed->provider_metadata['plan_name'])->toBe('MarketLens Sales')
+        ->and($refreshed->provider_metadata['api_base_url'])->toBe('https://current-kernelbridge.test/api/v1')
         ->and($refreshed->last_verified_at)->not->toBeNull();
 
     Http::assertSent(fn ($request) => $request->method() === 'GET'
+        && parse_url($request->url(), PHP_URL_HOST) === 'current-kernelbridge.test'
         && parse_url($request->url(), PHP_URL_PATH) === '/api/v1/entitlements'
         && str_contains((string) parse_url($request->url(), PHP_URL_QUERY), 'subscription_uuid=sub_refresh'));
 });
