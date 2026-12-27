@@ -9,7 +9,6 @@ use App\Domain\Billing\Models\SubscriptionPayment;
 use App\Domain\Billing\Services\SubscriptionManagementService;
 use App\Domain\Licensing\Services\BusinessLicenseEntitlementService;
 use App\Domain\Licensing\Services\KernelBridgeLicenseSyncService;
-use App\Domain\Licensing\Services\PlanMonthlyUsageService;
 use App\Domain\Modules\Services\ModuleAccessService;
 use App\Domain\Tenancy\Models\Business;
 use App\Domain\Tenancy\Services\BusinessContext;
@@ -57,7 +56,6 @@ class SubscriptionManagementPage extends Component
         BusinessContext $businessContext,
         SubscriptionManagementService $subscriptions,
         BusinessLicenseEntitlementService $licenseEntitlements,
-        PlanMonthlyUsageService $monthlyUsage,
     ): View {
         $business = $this->currentBusiness($businessContext);
         $this->authorize('view', $business);
@@ -121,7 +119,6 @@ class SubscriptionManagementPage extends Component
             'effectiveExpiration' => $effectiveExpiration,
             'entitlementCatalog' => $entitlementCatalog,
             'licensedLimits' => $licensedLimits,
-            'monthlyUsage' => $monthlyUsage->forBusiness($business, $licenseEntitlements),
             'overview' => $overview,
             'plans' => $plans,
             'selectedPlan' => $selectedPlan,

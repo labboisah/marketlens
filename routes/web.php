@@ -37,6 +37,7 @@ use App\Livewire\Platform\Settings\BusinessSettingsPage;
 use App\Livewire\Platform\Services\ServicesModulePage;
 use App\Livewire\Platform\Shareholders\ShareholdersModulePage;
 use App\Livewire\Platform\Subscriptions\SubscriptionManagementPage;
+use App\Livewire\Platform\Usage\UsagePage;
 use App\Livewire\Platform\Sales\SalesMonitoringPage;
 use App\Livewire\Platform\Staff\StaffPerformanceMonitoringPage;
 use App\Livewire\Platform\Support\SupportCentrePage;
@@ -152,6 +153,7 @@ Route::middleware(['auth', 'verified', 'account.active', 'legal.accepted', 'onbo
     Route::get('/shareholders', ShareholdersModulePage::class)->middleware('module.available:shareholders')->name('platform.shareholders');
     Route::get('/monitoring-users', MonitoringUserManagementPage::class)->name('platform.monitoring-users');
     Route::get('/subscription', SubscriptionManagementPage::class)->name('platform.subscription');
+    Route::get('/usage', UsagePage::class)->name('platform.usage');
     Route::get('/settings', BusinessSettingsPage::class)->name('platform.settings');
     Route::get('/support', SupportCentrePage::class)->name('platform.support');
     Route::get('/reports/exports/{export}', ReportExportDownloadController::class)

@@ -21,6 +21,7 @@ use App\Enums\DeviceStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\SubscriptionStatus;
 use App\Livewire\Platform\Subscriptions\SubscriptionManagementPage;
+use App\Livewire\Platform\Usage\UsagePage;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -120,7 +121,8 @@ it('renders owner subscription management with plan usage history options and bi
         ->assertSee('Subscription management')
         ->assertSee('Current plan')
         ->assertSee('Growth')
-        ->assertSee('Monthly usage')
+        ->assertSee('Usage')
+        ->assertSee('Open usage screen')
         ->assertSee('Business Server installations')
         ->assertSee('Trial status')
         ->assertSee('Payment history')
@@ -161,6 +163,27 @@ it('displays the KernelBridge plan limits from the refreshed license projection'
         ->assertSee('Branches')
         ->assertSee('12')
         ->assertSee('Licensed limits');
+});
+
+it('renders a dedicated usage screen with monthly and capacity bars', function (): void {
+    $owner = subscriptionOwner();
+    $plan = subscriptionPlan('Usage Plan', 25000, ['Sales']);
+    [$business, $branch] = subscriptionBusiness($owner, $plan);
+
+    Livewire::actingAs($owner)
+        ->test(UsagePage::class)
+        ->assertOk()
+        ->assertSee('Usage')
+        ->assertSee('Month-to-date usage')
+        ->assertSee('Licensed capacity');
+
+    $this->withoutMiddleware()
+        ->actingAs($owner)
+        ->withSession(['platform.business_id' => $business->id, 'platform.branch_id' => $branch->id])
+        ->get(route('platform.usage'))
+        ->assertOk()
+        ->assertSee('Usage')
+        ->assertSee('Month-to-date usage');
 });
 
 it('lets subscription managers refresh the linked KernelBridge entitlements', function (): void {
@@ -281,11 +304,11 @@ it('shows deduplicated calendar-month usage beside the assigned plan quotas', fu
         ->and($rows['max_service_orders']['limit'])->toBe(5);
 
     Livewire::actingAs($owner)
-        ->test(SubscriptionManagementPage::class)
-        ->assertSee('Monthly usage')
+        ->test(UsagePage::class)
+        ->assertSee('Month-to-date usage')
         ->assertSee('Production batches')
         ->assertSee('Service commission allocations')
-        ->assertSee('Not included');
+        ->assertSee('Licensed capacity');
 });
 
 it('saves billing profiles and records cancellation requests without deleting business data', function (): void {

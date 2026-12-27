@@ -98,31 +98,10 @@
   </section>
 
   <section>
-    <x-app.card title="Monthly usage" description="Month-to-date accepted synchronized operations and the quota returned by the linked plan.">
-      <p class="mb-3 text-xs text-muted">
-        {{ $monthlyUsage['period']['start'] }} – {{ $monthlyUsage['period']['end'] }}
-        ({{ $monthlyUsage['period']['time_zone'] }} calendar month)
-      </p>
-      <x-app.table density="compact">
-        <thead><tr><th>Usage</th><th>Used this month</th><th>Plan quota</th></tr></thead>
-        <tbody>
-          @foreach ($monthlyUsage['rows'] as $row)
-            <tr>
-              <td>{{ $row['label'] }}</td>
-              <td class="font-mono">{{ number_format($row['used']) }}</td>
-              <td class="font-mono">
-                @if ($row['limit'] === 'unlimited')
-                  Unlimited
-                @elseif ($row['limit'] !== null)
-                  {{ number_format((int) $row['limit']) }}
-                @else
-                  Not set
-                @endif
-              </td>
-            </tr>
-          @endforeach
-        </tbody>
-      </x-app.table>
+    <x-app.card title="Usage" description="Monthly operations and licensed capacity have moved to a dedicated screen.">
+      <a href="{{ route('platform.usage') }}" class="inline-flex rounded-md border border-primary/40 px-3 py-2 text-sm font-semibold text-primary hover:border-primary">
+        Open usage screen
+      </a>
     </x-app.card>
   </section>
 

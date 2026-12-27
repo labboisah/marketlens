@@ -162,6 +162,7 @@ class PlatformShell
             ['label' => 'Shareholders and Profit Distribution', 'href' => route('platform.shareholders'), 'section' => 'Insights', 'feature' => 'module:shareholders', 'icon' => 'landmark', 'permission' => 'export-reports'],
             ['label' => 'Monitoring Users', 'href' => route('platform.monitoring-users'), 'section' => 'Account', 'feature' => 'base', 'icon' => 'user-plus', 'permission' => 'manage-monitoring-users'],
             ['label' => 'Subscription', 'href' => route('platform.subscription'), 'section' => 'Account', 'feature' => 'base', 'icon' => 'badge-dollar-sign', 'permission' => 'manage-subscription'],
+            ['label' => 'Usage', 'href' => route('platform.usage'), 'section' => 'Account', 'feature' => 'base', 'icon' => 'chart-column-increasing', 'permission' => 'manage-subscription'],
             ['label' => 'Settings', 'href' => route('platform.settings'), 'section' => 'Account', 'feature' => 'base', 'icon' => 'settings', 'permission' => 'manage-business-settings'],
             ['label' => 'Support', 'href' => route('platform.support'), 'section' => 'Account', 'feature' => 'base', 'icon' => 'life-buoy', 'permission' => 'view-dashboard'],
         ];
