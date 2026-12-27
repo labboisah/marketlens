@@ -50,7 +50,8 @@
       @if ($kernelBridgeLicense)
         <div class="space-y-3">
           <x-app.status-badge>{{ ucfirst($kernelBridgeLicense->status) }}</x-app.status-badge>
-          <p class="text-sm text-muted">Server installations: {{ $licensedLimits['max_server_installations'] ?? 'Not set' }}</p>
+          @php($serverLimit = collect($licensedLimits)->firstWhere('key', 'max_server_installations'))
+          <p class="text-sm text-muted">Server installations: {{ $serverLimit['value'] ?? 'Not set' }}</p>
           <p class="text-sm text-muted">Last checked: {{ $kernelBridgeLicense->last_verified_at?->format('M j, Y H:i') ?? 'Never' }}</p>
           @if (data_get($kernelBridgeLicense->provider_metadata, 'last_reconcile_error'))
             <p class="text-xs text-warning">Automatic sync failed; the plan shown may be out of date. Try Refresh entitlements.</p>
@@ -131,18 +132,21 @@
         <x-app.table density="compact">
           <thead><tr><th>Limit</th><th>Used</th><th>Licensed</th></tr></thead>
           <tbody>
-            <tr>
-              <td>Business Server installations</td>
-              <td class="font-mono">{{ number_format($overview['usage']['shop_app_devices']) }}</td>
-              <td class="font-mono">{{ $licensedLimits['max_server_installations'] ?? 'Not set' }}</td>
-            </tr>
-            @if (($licensedLimits['max_branches'] ?? null) !== null)
+            @foreach ($licensedLimits as $limit)
               <tr>
-                <td>Branches</td>
-                <td class="font-mono">{{ number_format($overview['usage']['branches']) }}</td>
-                <td class="font-mono">{{ $licensedLimits['max_branches'] }}</td>
+                <td title="{{ $limit['description'] }}">{{ $limit['label'] }}</td>
+                <td class="font-mono">{{ $limit['used'] === null ? '—' : number_format($limit['used']) }}</td>
+                <td class="font-mono">
+                  @if ($limit['value'] === null)
+                    Not set
+                  @elseif ($limit['value'] === 'unlimited')
+                    Unlimited
+                  @else
+                    {{ number_format((int) $limit['value']) }}
+                  @endif
+                </td>
               </tr>
-            @endif
+            @endforeach
           </tbody>
         </x-app.table>
       </x-app.card>

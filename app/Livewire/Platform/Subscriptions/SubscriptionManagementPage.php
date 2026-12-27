@@ -81,10 +81,35 @@ class SubscriptionManagementPage extends Component
         $entitlementCatalog = $kernelBridgeLicense
             ? collect($licenseEntitlements->featureCatalog($business))->where('type', 'capability')->values()
             : collect();
-        $licensedLimits = $kernelBridgeLicense ? [
-            'max_server_installations' => $licenseEntitlements->limit($business, 'max_server_installations'),
-            'max_branches' => $licenseEntitlements->limit($business, 'max_branches'),
-        ] : [];
+        $licensedLimits = $kernelBridgeLicense
+            ? collect(config('entitlement_framework.limit_capabilities', []))
+                ->map(function (array $definition, string $key) use ($business, $licenseEntitlements, $overview): array {
+                    $limitKey = str($key)->after('marketlens.limit.')->toString();
+                    $label = match ($limitKey) {
+                        'max_branches' => 'Branches',
+                        'max_server_installations' => 'Business Server installations',
+                        'max_client_app_devices' => 'Business App devices',
+                        'max_operational_users' => 'Operational users',
+                        default => str($limitKey)->replace('_', ' ')->title()->toString(),
+                    };
+                    $used = match ($limitKey) {
+                        'max_branches' => (int) $overview['usage']['branches'],
+                        'max_server_installations' => (int) $overview['usage']['shop_app_devices'],
+                        'max_client_app_devices' => (int) $overview['usage']['client_app_devices'],
+                        default => null,
+                    };
+
+                    return [
+                        'key' => $limitKey,
+                        'label' => $label,
+                        'description' => $definition['description'] ?? '',
+                        'used' => $used,
+                        'value' => $licenseEntitlements->limit($business, $limitKey),
+                    ];
+                })
+                ->values()
+                ->all()
+            : [];
 
         return view('livewire.platform.subscriptions.subscription-management-page', [
             'business' => $business,

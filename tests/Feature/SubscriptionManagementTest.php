@@ -134,6 +134,35 @@ it('renders owner subscription management with plan usage history options and bi
         ->assertSee(route('platform.subscription'));
 });
 
+it('displays the KernelBridge plan limits from the refreshed license projection', function (): void {
+    $owner = subscriptionOwner();
+    $plan = subscriptionPlan('Licensed Growth', 25000, ['Sales']);
+    [$business, $branch] = subscriptionBusiness($owner, $plan);
+    BusinessLicenseAssociation::query()->create([
+        'business_id' => $business->id,
+        'provider' => 'kernelbridge',
+        'product_code' => 'MARKETLENS',
+        'license_uuid' => 'lic_subscription_limits',
+        'subscription_uuid' => 'sub_subscription_limits',
+        'status' => 'active',
+        'entitlements' => [
+            'max_server_installations' => 3,
+            'max_client_app_devices' => 12,
+            'marketlens.limit.max_branches' => 5,
+        ],
+    ]);
+
+    $this->actingAs($owner)
+        ->withSession(['platform.business_id' => $business->id, 'platform.branch_id' => $branch->id])
+        ->get(route('platform.subscription'))
+        ->assertOk()
+        ->assertSee('Business Server installations')
+        ->assertSee('Business App devices')
+        ->assertSee('Branches')
+        ->assertSee('12')
+        ->assertSee('Licensed limits');
+});
+
 it('lets subscription managers refresh the linked KernelBridge entitlements', function (): void {
     config(['kernelbridge.api_token' => 'test-api-credential']);
     Http::fake([
