@@ -3,6 +3,7 @@
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Branches\Services\MultiBranchMonitoringService;
+use App\Domain\Licensing\Models\BusinessLicenseAssociation;
 use App\Domain\Reporting\Jobs\RefreshDashboardSummaries;
 use App\Domain\Reporting\Models\BusinessDashboardDailySummary;
 use App\Domain\Reporting\Models\DashboardBranchSummary;
@@ -59,6 +60,16 @@ function overviewDashboardBusiness(User $user, string $name = 'Ada Stores'): arr
         'status' => SubscriptionStatus::Trialing,
         'starts_at' => now(),
         'ends_at' => now()->addDays(14),
+    ]);
+    BusinessLicenseAssociation::query()->create([
+        'business_id' => $business->id,
+        'provider' => 'kernelbridge',
+        'product_code' => 'MARKETLENS',
+        'license_uuid' => 'lic_dashboard_'.$business->uuid,
+        'subscription_uuid' => 'sub_dashboard_'.$business->uuid,
+        'status' => 'active',
+        'expires_at' => now()->addYear(),
+        'entitlements' => [],
     ]);
 
     return [$business, $branch];
@@ -194,6 +205,46 @@ it('renders synchronized dashboard summary metrics and sections without fabricat
         ->assertSee('Ada Cashier')
         ->assertSee('Manager approval required')
         ->assertDontSee('999,999.99');
+});
+
+it('aggregates dashboard summaries by date across branches', function (): void {
+    Cache::flush();
+
+    $user = overviewDashboardUser();
+    [$business, $branch] = overviewDashboardBusiness($user);
+    $secondBranch = Branch::query()->create([
+        'business_id' => $business->id,
+        'name' => 'Second Branch',
+        'code' => 'SECOND',
+    ]);
+
+    foreach ([
+        [$branch, today(), 1000, 800, 2, 900],
+        [$secondBranch, today(), 2000, 1500, 3, 600],
+        [$branch, today()->subDay(), 300, 200, 1, 1200],
+        [$secondBranch, today()->subDay(), 400, 350, 1, 500],
+    ] as [$summaryBranch, $date, $gross, $net, $completed, $customerDebt]) {
+        BusinessDashboardDailySummary::query()->create([
+            'business_id' => $business->id,
+            'branch_id' => $summaryBranch->id,
+            'summary_date' => $date,
+            'gross_sales_minor' => $gross,
+            'net_sales_minor' => $net,
+            'completed_sales_count' => $completed,
+            'customer_debt_minor' => $customerDebt,
+        ]);
+    }
+
+    $dashboard = app(BusinessOverviewDashboard::class)->data($business->id, null, '7_days');
+
+    expect($dashboard['metrics']['gross_sales_minor'])->toBe(3700)
+        ->and($dashboard['metrics']['net_sales_minor'])->toBe(2850)
+        ->and($dashboard['metrics']['completed_sales_count'])->toBe(7)
+        ->and($dashboard['metrics']['customer_debt_minor'])->toBe(1200)
+        ->and($dashboard['today']['net_sales_minor'])->toBe(2300)
+        ->and($dashboard['salesTrend'])->toHaveCount(2)
+        ->and($dashboard['salesTrend'][0]['net_sales_minor'])->toBe(550)
+        ->and($dashboard['salesTrend'][1]['net_sales_minor'])->toBe(2300);
 });
 
 it('caches dashboard summary reads by business branch and date range', function (): void {

@@ -45,15 +45,19 @@ class BusinessOverviewDashboard
      */
     private function freshData(int $businessId, ?int $branchId, array $range): array
     {
-        $summaries = $this->forSummaryDateRange($this->summaryQuery($businessId, $branchId), $range['start'], $range['end'])->get();
+        $summaries = $this->summaryByDateQuery($businessId, $branchId, $range['start'], $range['end'])->get();
 
-        $todaySummary = $this->summaryQuery($businessId, $branchId)
-            ->whereDate('summary_date', today())
+        $todaySummary = $this->summaryByDateQuery(
+            $businessId,
+            $branchId,
+            CarbonImmutable::today(),
+            CarbonImmutable::today(),
+        )
             ->first();
 
-        $latestSummary = $this->summaryQuery($businessId, $branchId)
-            ->orderByDesc('summary_date')
-            ->first();
+        $lastSuccessfulSyncAt = $this->summaryQuery($businessId, $branchId)->max('last_successful_sync_at');
+        $summarizedAt = $this->summaryQuery($businessId, $branchId)->max('summarized_at');
+        $lastSuccessfulSyncAt = $lastSuccessfulSyncAt ? CarbonImmutable::parse($lastSuccessfulSyncAt) : null;
 
         return [
             'hasData' => $summaries->isNotEmpty(),
@@ -61,9 +65,9 @@ class BusinessOverviewDashboard
             'today' => $this->metrics(collect($todaySummary ? [$todaySummary] : [])),
             'comparisons' => $this->comparisons($businessId, $branchId),
             'freshness' => [
-                'last_successful_sync_at' => $latestSummary?->last_successful_sync_at?->toISOString(),
-                'summarized_at' => $latestSummary?->summarized_at?->toISOString(),
-                'is_stale' => ! $latestSummary?->last_successful_sync_at || $latestSummary->last_successful_sync_at->lt(now()->subHours(2)),
+                'last_successful_sync_at' => $lastSuccessfulSyncAt?->toISOString(),
+                'summarized_at' => $summarizedAt ? CarbonImmutable::parse($summarizedAt)->toISOString() : null,
+                'is_stale' => ! $lastSuccessfulSyncAt || $lastSuccessfulSyncAt->lt(now()->subHours(2)),
             ],
             'salesTrend' => $this->salesTrend($summaries),
             'paymentBreakdown' => $this->paymentBreakdown($summaries),
@@ -230,6 +234,31 @@ class BusinessOverviewDashboard
         return BusinessDashboardDailySummary::query()
             ->where('business_id', $businessId)
             ->when($branchId, fn ($query) => $query->where('branch_id', $branchId));
+    }
+
+    private function summaryByDateQuery(int $businessId, ?int $branchId, CarbonImmutable $start, CarbonImmutable $end)
+    {
+        return $this->forSummaryDateRange($this->summaryQuery($businessId, $branchId), $start, $end)
+            ->selectRaw('
+                summary_date,
+                sum(gross_sales_minor) as gross_sales_minor,
+                sum(net_sales_minor) as net_sales_minor,
+                sum(completed_sales_count) as completed_sales_count,
+                sum(cash_payments_minor) as cash_payments_minor,
+                sum(bank_transfer_payments_minor) as bank_transfer_payments_minor,
+                sum(pos_terminal_payments_minor) as pos_terminal_payments_minor,
+                sum(credit_sales_minor) as credit_sales_minor,
+                sum(expenses_minor) as expenses_minor,
+                sum(gross_profit_minor) as gross_profit_minor,
+                sum(estimated_net_profit_minor) as estimated_net_profit_minor,
+                max(customer_debt_minor) as customer_debt_minor,
+                max(supplier_balance_minor) as supplier_balance_minor,
+                max(current_stock_value_minor) as current_stock_value_minor,
+                max(low_stock_products_count) as low_stock_products_count,
+                sum(cashier_variance_minor) as cashier_variance_minor
+            ')
+            ->groupBy('summary_date')
+            ->orderBy('summary_date');
     }
 
     private function productQuery(int $businessId, ?int $branchId)
