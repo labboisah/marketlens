@@ -83,10 +83,36 @@ async function request(
     }
 
     if (!response.ok) {
-        throw new Error(result.message ?? 'KernelBridge account activation could not be completed.');
+        throw activationRequestError(response.status, result, path);
     }
 
     return result;
+}
+
+function activationRequestError(status, result, path) {
+    const validationMessage = result.errors?.activation_code?.[0];
+    let code = 'request_failed';
+
+    if (status === 401) code = 'authentication_required';
+    if (status === 419) code = 'csrf_token_expired';
+    if (status === 403) code = 'forbidden';
+    if (status === 404) code = 'endpoint_not_found';
+    if (status === 429) code = 'rate_limited';
+    if (status === 500 || status >= 502) code = 'server_error';
+
+    if (validationMessage) {
+        const normalizedMessage = validationMessage.toLowerCase();
+        if (normalizedMessage.includes('valid activation code')) code = 'activation_code_invalid';
+        if (normalizedMessage.includes('expired')) code = 'activation_code_expired';
+        if (normalizedMessage.includes('already been used')) code = 'activation_code_used';
+        if (normalizedMessage.includes('different product')) code = 'product_mismatch';
+        if (normalizedMessage.includes('not active') || normalizedMessage.includes('inactive')) code = 'license_inactive';
+    }
+
+    return Object.assign(
+        new Error(result.message ?? validationMessage ?? 'KernelBridge account activation could not be completed.'),
+        { code, status, responsePath: path },
+    );
 }
 
 function isLinkStatus(status) {

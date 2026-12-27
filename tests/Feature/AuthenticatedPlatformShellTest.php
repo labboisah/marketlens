@@ -136,7 +136,19 @@ it('shows only subscription-allowed sidebar modules', function (): void {
         'Remote dashboard',
     ]);
 
-    platformShellBusiness($owner, 'Ada Stores', $plan);
+    [$business] = platformShellBusiness($owner, 'Ada Stores', $plan);
+    $business->kernelbridgeLicense()->firstOrFail()->forceFill([
+        'entitlements' => [
+            'marketlens.module.sales-cash' => true,
+            'marketlens.feature.sales-cash.sales' => true,
+            'marketlens.feature.sales-cash.customer-debts' => true,
+            'marketlens.module.inventory-supply' => true,
+            'marketlens.feature.inventory-supply.inventory' => true,
+            'marketlens.feature.inventory-supply.expenses' => true,
+            'marketlens.module.monitoring-reporting' => true,
+            'marketlens.feature.monitoring-reporting.monitoring' => true,
+        ],
+    ])->save();
 
     $this
         ->actingAs($owner)
@@ -146,8 +158,8 @@ it('shows only subscription-allowed sidebar modules', function (): void {
         ->assertSee('Inventory')
         ->assertSee('Expenses')
         ->assertSee('Customers')
-        ->assertSee('Purchase &amp; Supplier', false)
-        ->assertSee('Cashier &amp; Staff', false)
+        ->assertDontSee('Purchase &amp; Supplier', false)
+        ->assertDontSee('Cashier &amp; Staff', false)
         ->assertDontSee('Alerts');
 });
 
@@ -177,6 +189,32 @@ it('shows the KernelBridge plan and modules instead of the legacy local plan', f
         ->assertDontSee('href="'.route('platform.production').'"', false)
         ->assertDontSee('href="'.route('platform.services').'#catalogue', false)
         ->assertDontSee('href="'.route('platform.shareholders').'"', false);
+});
+
+it('shows only granular Production sections granted by the linked plan', function (): void {
+    $owner = platformShellUser();
+    $legacyPlan = platformShellPlan('Production Plan', ['Production', 'Services']);
+    [$business] = platformShellBusiness($owner, 'Production Stores', $legacyPlan);
+    $business->kernelbridgeLicense()->firstOrFail()->forceFill([
+        'license_uuid' => 'lic_shell_production_features',
+        'subscription_uuid' => 'sub_shell_production_features',
+        'status' => 'active',
+        'entitlements' => [
+            'marketlens.module.production' => true,
+            'marketlens.feature.production.machines' => true,
+            'marketlens.module.services' => false,
+        ],
+        'provider_metadata' => ['plan_name' => 'Production Machines'],
+    ])->save();
+
+    $this->actingAs($owner)
+        ->get(route('platform.dashboard'))
+        ->assertOk()
+        ->assertSee('Machines')
+        ->assertSee('href="'.route('platform.production', ['section' => 'machines']).'"', false)
+        ->assertDontSee('href="'.route('platform.production', ['section' => 'items']).'"', false)
+        ->assertDontSee('href="'.route('platform.production', ['section' => 'batches']).'"', false)
+        ->assertDontSee('href="'.route('platform.services').'#catalogue', false);
 });
 
 it('blocks direct navigation to a feature excluded by the linked KernelBridge plan', function (): void {

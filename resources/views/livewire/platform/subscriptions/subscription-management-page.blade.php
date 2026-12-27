@@ -50,7 +50,7 @@
       @if ($kernelBridgeLicense)
         <div class="space-y-3">
           <x-app.status-badge>{{ ucfirst($kernelBridgeLicense->status) }}</x-app.status-badge>
-          <p class="text-sm text-muted">Server installations: {{ data_get($kernelBridgeLicense->entitlements, 'max_server_installations', 'Not set') }}</p>
+          <p class="text-sm text-muted">Server installations: {{ $licensedLimits['max_server_installations'] ?? 'Not set' }}</p>
           <p class="text-sm text-muted">Last checked: {{ $kernelBridgeLicense->last_verified_at?->format('M j, Y H:i') ?? 'Never' }}</p>
           @if (data_get($kernelBridgeLicense->provider_metadata, 'last_reconcile_error'))
             <p class="text-xs text-warning">Automatic sync failed; the plan shown may be out of date. Try Refresh entitlements.</p>
@@ -68,13 +68,60 @@
     </x-app.card>
 
     <x-app.card title="Plan features" description="Features control premium Platform modules and report access.">
-      <div class="flex flex-wrap gap-2">
-        @forelse ($effectiveFeatures as $feature)
-          <span class="rounded-md border border-border px-2 py-1 text-xs font-medium">{{ $feature->name }}</span>
-        @empty
-          <span class="text-sm text-muted">No features are attached to this plan.</span>
-        @endforelse
-      </div>
+      @if ($kernelBridgeLicense)
+        <div class="max-h-80 space-y-2 overflow-y-auto">
+          @forelse ($entitlementCatalog as $feature)
+            <div class="flex items-start justify-between gap-3 rounded-md border border-border p-2">
+              <div>
+                <p class="text-sm font-medium">{{ $feature['name'] }}</p>
+                <p class="text-xs text-muted">{{ $feature['description'] }}</p>
+              </div>
+              <x-app.status-badge tone="{{ $feature['available'] ? 'success' : 'warning' }}">
+                {{ $feature['available'] ? 'Included' : 'Not included' }}
+              </x-app.status-badge>
+            </div>
+          @empty
+            <span class="text-sm text-muted">No features are attached to this plan.</span>
+          @endforelse
+        </div>
+      @else
+        <div class="flex flex-wrap gap-2">
+          @forelse ($effectiveFeatures as $feature)
+            <span class="rounded-md border border-border px-2 py-1 text-xs font-medium">{{ $feature->name }}</span>
+          @empty
+            <span class="text-sm text-muted">No features are attached to this plan.</span>
+          @endforelse
+        </div>
+      @endif
+    </x-app.card>
+  </section>
+
+  <section>
+    <x-app.card title="Monthly usage" description="Month-to-date accepted synchronized operations and the quota returned by the linked plan.">
+      <p class="mb-3 text-xs text-muted">
+        {{ $monthlyUsage['period']['start'] }} – {{ $monthlyUsage['period']['end'] }}
+        ({{ $monthlyUsage['period']['time_zone'] }} calendar month)
+      </p>
+      <x-app.table density="compact">
+        <thead><tr><th>Usage</th><th>Used this month</th><th>Plan quota</th></tr></thead>
+        <tbody>
+          @foreach ($monthlyUsage['rows'] as $row)
+            <tr>
+              <td>{{ $row['label'] }}</td>
+              <td class="font-mono">{{ number_format($row['used']) }}</td>
+              <td class="font-mono">
+                @if ($row['limit'] === 'unlimited')
+                  Unlimited
+                @elseif ($row['limit'] !== null)
+                  {{ number_format((int) $row['limit']) }}
+                @else
+                  Not set
+                @endif
+              </td>
+            </tr>
+          @endforeach
+        </tbody>
+      </x-app.table>
     </x-app.card>
   </section>
 
@@ -87,13 +134,13 @@
             <tr>
               <td>Business Server installations</td>
               <td class="font-mono">{{ number_format($overview['usage']['shop_app_devices']) }}</td>
-              <td class="font-mono">{{ data_get($kernelBridgeLicense->entitlements, 'max_server_installations', 'Not set') }}</td>
+              <td class="font-mono">{{ $licensedLimits['max_server_installations'] ?? 'Not set' }}</td>
             </tr>
-            @if (data_get($kernelBridgeLicense->entitlements, 'max_branches') !== null)
+            @if (($licensedLimits['max_branches'] ?? null) !== null)
               <tr>
                 <td>Branches</td>
                 <td class="font-mono">{{ number_format($overview['usage']['branches']) }}</td>
-                <td class="font-mono">{{ data_get($kernelBridgeLicense->entitlements, 'max_branches') }}</td>
+                <td class="font-mono">{{ $licensedLimits['max_branches'] }}</td>
               </tr>
             @endif
           </tbody>

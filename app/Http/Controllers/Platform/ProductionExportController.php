@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Platform;
 
 use App\Domain\Production\ProductionMonitoring;
+use App\Domain\Licensing\Services\BusinessLicenseEntitlementService;
 use App\Domain\Tenancy\Models\Business;
 use App\Domain\Tenancy\Services\BranchContext;
 use App\Domain\Tenancy\Services\BusinessContext;
@@ -13,11 +14,33 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ProductionExportController
 {
-    public function __invoke(Request $request, BusinessContext $context, BranchContext $branches, ProductionMonitoring $monitoring): StreamedResponse
+    public function __invoke(
+        Request $request,
+        BusinessContext $context,
+        BranchContext $branches,
+        ProductionMonitoring $monitoring,
+        BusinessLicenseEntitlementService $licenseEntitlements,
+    ): StreamedResponse
     {
         $business = Business::query()->findOrFail($context->id());
         abort_unless($request->user()->hasBusinessPermission($business, 'export-production'), 403);
         $data = $monitoring->data($request->user(), $business, $branches->id());
+        if ($licenseEntitlements->license($business)) {
+            abort_unless($licenseEntitlements->allowsAny($business, ['production']), 403);
+            $data['records'] = $data['records']->filter(function (array $record) use ($licenseEntitlements, $business): bool {
+                $features = match ($record['kind']) {
+                    'machine' => ['production machines'],
+                    'staff' => ['production staff'],
+                    'material' => ['production materials'],
+                    'rule', 'allocation' => ['production commission allocation'],
+                    'settlement' => ['production earnings settlement'],
+                    'expense' => ['expenses'],
+                    default => ['production'],
+                };
+
+                return $licenseEntitlements->allowsAll($business, $features);
+            })->values();
+        }
 
         return response()->streamDownload(function () use ($data): void {
             $output = fopen('php://output', 'w');

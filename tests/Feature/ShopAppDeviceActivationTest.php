@@ -530,6 +530,82 @@ it('returns active Platform-approved Business App devices for an activated Busin
         ->assertJsonPath('data.devices.0.status', 'active')
         ->assertJsonCount(1, 'data.devices');
 });
+
+it('sends namespaced Production grants and usage quotas to an activated Business Server', function (): void {
+    [$user, $business, $branch] = deviceActivationFixture();
+    Subscription::query()->where('business_id', $business->id)->delete();
+    $branch->forceFill(['operating_modes' => ['production']])->save();
+    config([
+        'kernelbridge.enforce_server_grants' => true,
+        'kernelbridge.api_token' => 'test-platform-credential',
+    ]);
+
+    BusinessLicenseAssociation::query()->create([
+        'business_id' => $business->id,
+        'provider' => 'kernelbridge',
+        'product_code' => 'MARKETLENS',
+        'license_uuid' => 'lic_namespaced_activation',
+        'subscription_uuid' => 'sub_namespaced_activation',
+        'status' => 'active',
+        'expires_at' => now()->addYear(),
+        'entitlements' => [
+            'marketlens.module.production' => true,
+            'marketlens.feature.production.production' => true,
+            'marketlens.feature.production.machines' => true,
+            'marketlens.feature.production.finished-goods' => true,
+            'marketlens.module.services' => false,
+            'marketlens.feature.services.services' => false,
+            'marketlens.limit.max_server_installations' => 2,
+            'marketlens.limit.max_production_batches' => 120,
+        ],
+        'provider_metadata' => [
+            'plan_name' => 'Production Plus',
+            'api_base_url' => 'https://licensing.example.test/api/v1',
+            'account_link_uuid' => 'link_namespaced_activation',
+            'account_link_status' => 'approved',
+        ],
+    ]);
+    app(ModuleAccessService::class)->forget($business);
+    Http::fake([
+        '*/platform/account-links/*/activation-codes' => Http::response([
+            'success' => true,
+            'data' => [
+                'link_uuid' => 'link_namespaced_activation',
+                'installation_uuid' => '00000000-0000-4000-8000-000000000703',
+                'activation_code' => 'KB-SHORT-LIVED-CODE',
+                'expires_at' => now()->addMinutes(10)->toISOString(),
+            ],
+        ], 201),
+    ]);
+
+    $activation = app(ShopAppActivationService::class)->createActivation($business, $branch, $user, [
+        'device_label' => 'Production Server',
+        'device_type' => 'shop_app',
+        'expires_at' => now()->addMinutes(30),
+        'application_version_id' => null,
+    ]);
+    $response = $this->withHeader('Accept', 'application/json')->postJson(route('api.v1.device.activate'), [
+        'activation_code' => $activation['code'],
+        'device_identity' => 'machine-guid-namespaced-test',
+        'installation_uuid' => '00000000-0000-4000-8000-000000000703',
+        'app_version' => '1.0.0',
+    ]);
+
+    $response->assertOk()
+        ->assertJsonPath('data.enabled_modules', ['production'])
+        ->assertJsonFragment([
+            'marketlens.module.production' => true,
+            'marketlens.limit.max_production_batches' => 120,
+        ])
+        ->assertJsonFragment([
+            'key' => 'marketlens.feature.production.machines',
+            'available' => true,
+        ])
+        ->assertJsonFragment([
+            'key' => 'marketlens.feature.services.commission-rules',
+            'available' => false,
+        ]);
+});
 it('exposes a public activation ping for Business Server connection tests', function (): void {
     $this
         ->getJson(route('api.v1.activation.ping'))

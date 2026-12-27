@@ -9,6 +9,7 @@ use App\Domain\Billing\Models\SubscriptionPayment;
 use App\Domain\Billing\Services\SubscriptionManagementService;
 use App\Domain\Licensing\Services\BusinessLicenseEntitlementService;
 use App\Domain\Licensing\Services\KernelBridgeLicenseSyncService;
+use App\Domain\Licensing\Services\PlanMonthlyUsageService;
 use App\Domain\Modules\Services\ModuleAccessService;
 use App\Domain\Tenancy\Models\Business;
 use App\Domain\Tenancy\Services\BusinessContext;
@@ -56,6 +57,7 @@ class SubscriptionManagementPage extends Component
         BusinessContext $businessContext,
         SubscriptionManagementService $subscriptions,
         BusinessLicenseEntitlementService $licenseEntitlements,
+        PlanMonthlyUsageService $monthlyUsage,
     ): View {
         $business = $this->currentBusiness($businessContext);
         $this->authorize('view', $business);
@@ -76,6 +78,13 @@ class SubscriptionManagementPage extends Component
             ? $licenseEntitlements->isActive($kernelBridgeLicense)
             : $overview['operationalAccess'];
         $effectiveExpiration = $kernelBridgeLicense?->expires_at ?? $overview['expiration']['date'];
+        $entitlementCatalog = $kernelBridgeLicense
+            ? collect($licenseEntitlements->featureCatalog($business))->where('type', 'capability')->values()
+            : collect();
+        $licensedLimits = $kernelBridgeLicense ? [
+            'max_server_installations' => $licenseEntitlements->limit($business, 'max_server_installations'),
+            'max_branches' => $licenseEntitlements->limit($business, 'max_branches'),
+        ] : [];
 
         return view('livewire.platform.subscriptions.subscription-management-page', [
             'business' => $business,
@@ -85,6 +94,9 @@ class SubscriptionManagementPage extends Component
             'effectiveStatus' => $effectiveStatus,
             'effectiveOperationalAccess' => $effectiveOperationalAccess,
             'effectiveExpiration' => $effectiveExpiration,
+            'entitlementCatalog' => $entitlementCatalog,
+            'licensedLimits' => $licensedLimits,
+            'monthlyUsage' => $monthlyUsage->forBusiness($business, $licenseEntitlements),
             'overview' => $overview,
             'plans' => $plans,
             'selectedPlan' => $selectedPlan,

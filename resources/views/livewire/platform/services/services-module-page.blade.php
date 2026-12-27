@@ -21,10 +21,20 @@
       'Staff share' => $currency.' '.number_format($data['summary']['staff_share'], 2),
       'Shareholder share' => $currency.' '.number_format($data['summary']['shareholder_share'], 2),
     ] as $label => $value)
+      @if ($label === 'Services' && ! $features['service_catalog'])
+        @continue
+      @endif
+      @if (in_array($label, ['Service orders', 'Completed', 'In progress', 'Payments'], true) && ! $features['services'])
+        @continue
+      @endif
+      @if (in_array($label, ['Business share', 'Staff share', 'Shareholder share'], true) && ! $features['service_commissions'])
+        @continue
+      @endif
       <x-app.card><p class="text-sm font-medium text-muted">{{ $label }}</p><p class="mt-2 font-mono text-2xl font-bold">{{ $value }}</p></x-app.card>
     @endforeach
   </section>
 
+  @if ($features['service_catalog'])
   <span id="catalogue"></span>
   <x-app.card title="Service catalogue" description="Current service products synchronized from the selected branch.">
     <x-app.table density="compact">
@@ -44,7 +54,9 @@
       </tbody>
     </x-app.table>
   </x-app.card>
+  @endif
 
+  @if ($features['services'])
   <span id="orders"></span>
   <x-app.card title="Recent service orders" description="Read-only operational service activity from the selected branch.">
     <x-app.table density="compact">
@@ -65,7 +77,9 @@
       </tbody>
     </x-app.table>
   </x-app.card>
+  @endif
 
+  @if ($features['service_commissions'])
   <span id="revenue"></span>
   <x-app.card title="Revenue allocations" description="Approved business, staff, and shareholder allocations from completed service work.">
     <x-app.table density="compact">
@@ -85,4 +99,25 @@
       </tbody>
     </x-app.table>
   </x-app.card>
+  @endif
+
+  @if ($features['staff_earnings'])
+    <x-app.card title="Staff earnings ledger" description="Read-only earning transactions synchronized from the Business Server.">
+      <x-app.table density="compact">
+        <thead><tr><th>Transaction</th><th>Type</th><th>Amount</th><th>Occurred</th></tr></thead>
+        <tbody>
+          @forelse ($data['staff_earnings'] as $earning)
+            <tr>
+              <td class="font-mono text-xs">{{ $earning['uuid'] ?? $earning['_record_uuid'] }}</td>
+              <td>{{ str($earning['type'] ?? 'unknown')->replace('_', ' ')->title() }}</td>
+              <td class="font-mono">{{ $currency }} {{ number_format((float) ($earning['amount'] ?? 0), 2) }}</td>
+              <td>{{ $earning['_occurred_at']?->format('M j, Y H:i') }}</td>
+            </tr>
+          @empty
+            <tr><td colspan="4"><x-app.empty-state title="No synchronized earning transactions" message="Staff earnings appear after the Business Server synchronizes its ledger." /></td></tr>
+          @endforelse
+        </tbody>
+      </x-app.table>
+    </x-app.card>
+  @endif
 </div>

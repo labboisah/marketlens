@@ -2,7 +2,7 @@
 
 ## Audience and status
 
-This guide defines the proposed KernelBridge feature keys and how MarketLens should interpret them. KernelBridge Product Integration API owners and MarketLens Platform/Business Server owners must agree on the response shape and version it before implementation. It is not a substitute for authorization in MarketLens.
+This guide documents the KernelBridge catalog keys and current MarketLens entitlement behavior. The catalog is published from `config/entitlement_framework.php`; KernelBridge remains the authority for the values assigned to each subscription.
 
 For purchasable plan SKUs, see [KernelBridge MarketLens Plan Guide](kernelbridge-marketlens-plans.md). For payment, activation-code, and environment setup, see [KernelBridge MarketLens Catalog and Purchase Setup](kernelbridge-marketlens-catalog-setup.md).
 
@@ -44,7 +44,41 @@ Use stable lowercase snake-case keys. The feature key is an API contract, not a 
 | `max_client_app_devices` | Integer | Business/license | Maximum active and pending Business App devices across the licensed business |
 | `max_operational_users` | Integer or `unlimited` | Business/license | Optional; do not sell until consistently enforced in Platform and Business Server |
 
-Common retail features such as product catalog, inventory, reporting, and dashboard access should be included in the appropriate operating bundle or represented by additional explicit keys if they are independently sold. Do not rely on a plan's marketing copy to grant functionality.
+## Published catalog keys
+
+MarketLens publishes module grants as `marketlens.module.<module>` and feature grants as `marketlens.feature.<module>.<feature>`. Revision 2 includes these feature groups:
+
+| Module | Feature grants |
+| --- | --- |
+| `sales-cash` | `sales`, `cashier-shifts`, `customer-debts` |
+| `inventory-supply` | `inventory`, `purchases`, `expenses` |
+| `production` | `production`, `machines`, `staff-participation`, `materials-and-recipes`, `finished-goods`, `commission-allocation`, `earnings-settlement` |
+| `services` | `services`, `service-catalog`, `staff-assignment`, `commission-rules`, `staff-earnings-ledger`, `staff-earnings-settlement`, `inventory-usage` |
+| `shareholders` | `shareholders` |
+| `monitoring-reporting` | `monitoring`, `reports` |
+| `support-integrations` | `api-integration`, `priority-support` |
+
+KernelBridge plan administrators assign boolean grants and finite values or `unlimited` to limit keys after `kernelbridge:publish-entitlement-catalog`.
+
+| Catalog key | Unit or period | Scope |
+| --- | --- | --- |
+| `marketlens.limit.max_branches` | branches | business |
+| `marketlens.limit.max_server_installations` | server installations | subscription |
+| `marketlens.limit.max_client_app_devices` | active/pending client devices | subscription |
+| `marketlens.limit.max_operational_users` | operational users | business |
+| `marketlens.limit.max_sales_transactions` | calendar month | business |
+| `marketlens.limit.max_production_batches` | calendar month | business |
+| `marketlens.limit.max_service_orders` | calendar month | business |
+| `marketlens.limit.max_service_commissions` | calendar month | business |
+| `marketlens.limit.max_staff_earning_transactions` | calendar month | business |
+| `marketlens.limit.max_staff_settlements` | calendar month | business |
+| `marketlens.limit.max_purchases` | calendar month | business |
+| `marketlens.limit.max_expenses` | calendar month | business |
+| `marketlens.limit.max_report_exports` | calendar month | business |
+
+Calendar-month limits use each business's timezone and reset at the first instant of the month. They are not rolling 30-day windows. The Platform Subscription page reports accepted synchronized records by distinct record UUID, plus report exports, for the current calendar month. Production batches, service orders/commissions, staff earnings, and settlements are counted from their synchronized entity records. Missing quota values display as "Not set"; MarketLens does not infer a quota from plan marketing copy.
+
+Platform navigation, granular Production sections, report access, and synchronized Services/Monitoring data are filtered by effective grants. Monthly usage is currently a Platform reporting counter; it does not reject operational writes. Business Server remains the authority for operational writes and must enforce any hard transaction quota before such a quota is sold as a write limit.
 
 ## Operating-mode mapping
 
@@ -56,7 +90,7 @@ Common retail features such as product catalog, inventory, reporting, and dashbo
 
 Shared supporting workflows must be mapped intentionally. Product catalog, inventory, and procurement may support sales and production; they should not automatically expose sales transactions on a services-only branch. Document future workflow-to-mode mappings alongside the API contract.
 
-Plan mode entitlements are the set of modes any branch under that business may select. Example: if the business license grants `mode_sales=true` and `mode_services=true`, a sales branch can select `sales`, a service branch can select `services`, and another branch can select both. A branch cannot select `production` unless `mode_production=true`.
+Plan grants are evaluated at the business scope; branch configuration cannot enable an unlicensed module or feature. Namespaced grants (`marketlens.module.*` and `marketlens.feature.*`) take precedence over supported legacy aliases. Explicit `false` denies access, and an inactive/expired license fails closed.
 
 ## Shareholders
 
@@ -77,34 +111,34 @@ KernelBridge's current license issue command supports `--max-activations`, and t
 
 ## Entitlement response requirements
 
-The Product Integration API response consumed by MarketLens must provide:
+The linked-license response consumed by MarketLens provides:
 
 - Product code and public license/subscription identifiers.
 - Current status and subscription expiry/grace timestamps.
 - A stable entitlement revision/version.
 - The canonical feature flags and limit values above.
-- A signed payload/signature suitable for Business Server offline verification, or an explicitly agreed secure alternative.
+- Entitlement values and the feature catalog snapshot forwarded by Platform to activated Business Servers.
 - Clear errors for unpaid, expired, suspended, revoked, wrong-product, activation-limit, and invalid-license cases.
 
-The MarketLens Platform should normalize provider responses in one adapter. Do not spread provider-specific payload field names through branch forms, Business Server route handlers, or Monitoring App feature screens. Business Server should enforce a signed cached snapshot offline and refresh it on its approved schedule; it must not call KernelBridge on every sale or local request.
+The MarketLens Platform normalizes provider grants and exposes an effective entitlement map plus catalog snapshot in activation and status payloads. Business Server persists that snapshot and returns it from `/api/v1/system/status` for Business App status display. The Business App does not receive KernelBridge credentials. Business Server must not call KernelBridge on every sale or local request.
 
 ## Configuration and client credential boundaries
 
 - MarketLens Platform holds the product-scoped KernelBridge server-to-server credential and any webhook verification secret in its secret manager.
 - Business Server receives a revocable installation credential through the approved provisioning flow and stores it using the trusted process/secure-storage design.
 - Never ship a permanent `KERNELBRIDGE_API_TOKEN` in the Business Server or Business App installer, renderer variables, or customer-readable files.
-- The Business App receives narrow allowed-feature/status information from Business Server, not the license key or raw entitlement payload.
+- The Business App receives the effective entitlement and feature-catalog status snapshot from Business Server, not KernelBridge credentials or direct KernelBridge access.
 - Monitoring App connects only to MarketLens Platform and receives authorized branch modes and summaries, never KernelBridge credentials or direct Server access.
 
 ## Feature contract acceptance tests
 
 KernelBridge and MarketLens should jointly prove that:
 
-1. A missing feature is denied, not treated as enabled.
+1. A missing feature is denied, not treated as enabled; explicit `false` wins over legacy aliases.
 2. A plan that grants a mode does not automatically enable that mode on every branch.
 3. A branch mode cannot exceed the license feature set.
 4. Server and branch limits count the correct things and honor replacement/archive rules.
 5. Shareholder licensing can be enabled independently from operating modes and still requires user permissions.
-6. Entitlement changes and payment events refresh MarketLens Platform and Business Server snapshots idempotently.
+6. Entitlement changes and payment events refresh MarketLens Platform and Business Server snapshots idempotently, and Business App reads the refreshed status from Business Server.
 7. Expiry/revocation is enforced online and offline according to the approved grace policy while preserving business data and recovery operations.
 8. A Monitoring user cannot see branches outside their assignment even if the license includes the relevant feature.

@@ -8,6 +8,8 @@ return [
     'enforce_server_grants' => env('KERNELBRIDGE_ENFORCE_SERVER_GRANTS', true),
     'webhook_secret' => env('KERNELBRIDGE_WEBHOOK_SECRET', ''),
     'webhook_tolerance_seconds' => (int) env('KERNELBRIDGE_WEBHOOK_TOLERANCE_SECONDS', 300),
+    'connect_timeout_seconds' => (int) env('KERNELBRIDGE_CONNECT_TIMEOUT_SECONDS', 3),
+    'timeout_seconds' => (int) env('KERNELBRIDGE_TIMEOUT_SECONDS', 10),
 
     'activation_policy' => [
         'model' => 'business_claim_then_scoped_server_credentials',

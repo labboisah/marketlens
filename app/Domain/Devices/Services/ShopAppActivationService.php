@@ -166,6 +166,8 @@ class ShopAppActivationService
             'branch_name' => $branch->name,
             'subscription_state' => $license?->status ?? $business->currentSubscription?->status->value ?? 'unknown',
             'plan_features' => $this->planFeatures($business),
+            'plan_entitlements' => $this->licenseEntitlements->effectiveEntitlements($business),
+            'feature_catalog' => $this->featureCatalog($business),
             'enabled_modules' => $this->enabledModules($business, $branch),
             'branch_settings' => [
                 'business_modules' => $business->module_settings ?? [],
@@ -408,7 +410,11 @@ class ShopAppActivationService
     private function assertServerInstallationCapacity(Business $business, ?Device $currentDevice = null): void
     {
         $license = $this->activeKernelBridgeLicense($business);
-        $limit = data_get($license->entitlements, 'max_server_installations');
+        $limit = $this->licenseEntitlements->limit($business, 'max_server_installations');
+
+        if ($limit === 'unlimited') {
+            return;
+        }
 
         if (! is_numeric($limit) || (int) $limit < 1) {
             throw ValidationException::withMessages([
@@ -533,21 +539,6 @@ class ShopAppActivationService
         $planFeatures = $this->planFeatures($business);
         $availableFeatures = array_fill_keys($planFeatures, true);
 
-        $featureCatalog = PlanFeature::query()
-            ->whereHas('plan', fn ($query) => $query->where('is_active', true))
-            ->orderBy('sort_order')
-            ->orderBy('name')
-            ->get()
-            ->unique(fn (PlanFeature $feature): string => (string) ($feature->key ?: $feature->name))
-            ->map(fn (PlanFeature $feature): array => [
-                'key' => (string) ($feature->key ?: $feature->name),
-                'name' => $feature->name,
-                'description' => $feature->tooltip,
-                'available' => isset($availableFeatures[(string) ($feature->key ?: $feature->name)]),
-            ])
-            ->values()
-            ->all();
-
         return [
             'device_uuid' => $device->uuid,
             'status' => $device->status->value,
@@ -574,7 +565,8 @@ class ShopAppActivationService
                 'ends_at' => $subscription?->ends_at?->toISOString(),
             ] : null),
             'plan_features' => $planFeatures,
-            'feature_catalog' => $featureCatalog,
+            'plan_entitlements' => $licenseEntitlements->effectiveEntitlements($business),
+            'feature_catalog' => $this->featureCatalog($business, $availableFeatures),
             'enabled_modules' => $this->enabledModules($business, $branch),
             'branch_settings' => [
                 'business_modules' => $business->module_settings ?? [],
@@ -609,10 +601,62 @@ class ShopAppActivationService
     }
 
     /**
+     * @param  array<string, bool>|null  $availableFeatures
+     * @return array<int, array<string, mixed>>
+     */
+    private function featureCatalog(Business $business, ?array $availableFeatures = null): array
+    {
+        if ($this->licenseEntitlements->license($business)) {
+            return $this->licenseEntitlements->featureCatalog($business);
+        }
+
+        $availableFeatures ??= array_fill_keys($this->planFeatures($business), true);
+
+        return PlanFeature::query()
+            ->whereHas('plan', fn ($query) => $query->where('is_active', true))
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get()
+            ->unique(fn (PlanFeature $feature): string => (string) ($feature->key ?: $feature->name))
+            ->map(fn (PlanFeature $feature): array => [
+                'key' => (string) ($feature->key ?: $feature->name),
+                'name' => $feature->name,
+                'description' => $feature->tooltip,
+                'type' => 'capability',
+                'available' => isset($availableFeatures[(string) ($feature->key ?: $feature->name)]),
+                'value' => isset($availableFeatures[(string) ($feature->key ?: $feature->name)]),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
      * @return array<int, string>
      */
     private function enabledModules(Business $business, Branch $branch): array
     {
+        if ($this->licenseEntitlements->license($business)) {
+            $modules = [];
+            foreach ([
+                'sales' => ['sales'],
+                'inventory' => ['inventory', 'stock'],
+                'purchases' => ['purchases', 'suppliers'],
+                'customers' => ['customer debts'],
+                'reports' => ['reports'],
+            ] as $module => $features) {
+                if ($this->licenseEntitlements->allowsAny($business, $features)) {
+                    $modules[] = $module;
+                }
+            }
+            foreach (BusinessModule::cases() as $module) {
+                if ($this->moduleAccess->available($business, $module, $branch)) {
+                    $modules[] = $module->value;
+                }
+            }
+
+            return array_values(array_unique($modules));
+        }
+
         $modules = ['sales', 'inventory', 'purchases', 'customers', 'reports'];
 
         foreach (BusinessModule::cases() as $module) {

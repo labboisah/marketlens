@@ -3,6 +3,8 @@
 use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Licensing\Models\BusinessLicenseAssociation;
+use App\Domain\Licensing\Services\BusinessLicenseEntitlementService;
 use App\Domain\Modules\Services\ModuleAccessService;
 use App\Domain\Tenancy\Models\Branch;
 use App\Domain\Tenancy\Models\Business;
@@ -127,6 +129,56 @@ it('saves business module settings with audit logging and percentage validation'
 
 it('blocks direct web routes for unavailable modules', function (): void {
     [$user, $business, $branch] = moduleAccessFixture(planAllows: false);
+    BusinessLicenseAssociation::query()->create([
+        'business_id' => $business->id,
+        'provider' => 'kernelbridge',
+        'product_code' => 'MARKETLENS',
+        'license_uuid' => 'lic_services_module_blocked',
+        'subscription_uuid' => 'sub_services_module_blocked',
+        'status' => 'active',
+        'expires_at' => now()->addYear(),
+        'entitlements' => ['marketlens.module.services' => false],
+    ]);
+
+    $this->actingAs($user)
+        ->withSession(['platform.business_id' => $business->id, 'platform.branch_id' => $branch->id])
+        ->get(route('platform.services'))
+        ->assertRedirect(route('platform.permission-denied'));
+});
+
+it('enforces namespaced KernelBridge module grants and resolves granular Production and Services features', function (): void {
+    [$user, $business, $branch] = moduleAccessFixture();
+    BusinessLicenseAssociation::query()->create([
+        'business_id' => $business->id,
+        'provider' => 'kernelbridge',
+        'product_code' => 'MARKETLENS',
+        'license_uuid' => 'lic_namespaced_module_access',
+        'subscription_uuid' => 'sub_namespaced_module_access',
+        'status' => 'active',
+        'expires_at' => now()->addYear(),
+        'entitlements' => [
+            'marketlens.module.production' => true,
+            'marketlens.feature.production.production' => true,
+            'marketlens.feature.production.machines' => true,
+            'marketlens.feature.production.finished-goods' => true,
+            'marketlens.module.services' => false,
+            'marketlens.feature.services.services' => true,
+            'marketlens.feature.services.commission-rules' => true,
+            'marketlens.feature.services.staff-earnings-settlement' => true,
+        ],
+    ]);
+    app(ModuleAccessService::class)->forget($business);
+
+    $entitlements = app(BusinessLicenseEntitlementService::class);
+    expect(app(ModuleAccessService::class)->available($business, BusinessModule::Production, $branch))->toBeTrue()
+        ->and(app(ModuleAccessService::class)->available($business, BusinessModule::Services, $branch))->toBeFalse()
+        ->and($entitlements->allowsAny($business, ['production machines']))->toBeTrue()
+        ->and($entitlements->allowsAny($business, ['service commissions']))->toBeTrue()
+        ->and($entitlements->effectiveEntitlements($business))->toMatchArray([
+            'marketlens.feature.production.machines' => true,
+            'marketlens.feature.services.commission-rules' => true,
+            'marketlens.module.services' => false,
+        ]);
 
     $this->actingAs($user)
         ->withSession(['platform.business_id' => $business->id, 'platform.branch_id' => $branch->id])

@@ -4,6 +4,7 @@ namespace App\Domain\Services\Http\Controllers\Platform;
 
 use App\Domain\Modules\Services\ModuleAccessService;
 use App\Domain\Synchronization\Services\SynchronizedOperationalData;
+use App\Domain\Services\Services\SynchronizedServiceEntitlementFilter;
 use App\Domain\Tenancy\Models\Branch;
 use App\Domain\Tenancy\Models\Business;
 use App\Enums\BusinessModule;
@@ -16,11 +17,17 @@ use Illuminate\Http\Request;
 
 class ServiceMonitoringController extends Controller
 {
-    public function dashboard(Request $request, ModuleAccessService $moduleAccess, SynchronizedOperationalData $synchronizedData): JsonResponse
+    public function dashboard(
+        Request $request,
+        ModuleAccessService $moduleAccess,
+        SynchronizedOperationalData $synchronizedData,
+        SynchronizedServiceEntitlementFilter $entitlementFilter,
+    ): JsonResponse
     {
         [$business, $branch] = $this->businessAndBranch($request);
         $this->ensureAvailable($business, $branch, $moduleAccess);
-        $data = $synchronizedData->services($business->id, $branch?->id);
+        $presentation = $entitlementFilter->apply($business, $synchronizedData->services($business->id, $branch?->id));
+        $data = $presentation['data'];
         $summary = $data['summary'];
 
         return response()->json([
@@ -45,10 +52,16 @@ class ServiceMonitoringController extends Controller
         ]);
     }
 
-    public function orders(Request $request, ModuleAccessService $moduleAccess, SynchronizedOperationalData $synchronizedData): JsonResponse
+    public function orders(
+        Request $request,
+        ModuleAccessService $moduleAccess,
+        SynchronizedOperationalData $synchronizedData,
+        SynchronizedServiceEntitlementFilter $entitlementFilter,
+    ): JsonResponse
     {
         [$business, $branch] = $this->businessAndBranch($request);
         $this->ensureAvailable($business, $branch, $moduleAccess);
+        $entitlementFilter->assertFeature($business, 'services');
         $perPage = max(1, min(100, (int) $request->integer('per_page', 25)));
         $orders = $synchronizedData->services($business->id, $branch?->id)['orders'];
 
@@ -58,10 +71,17 @@ class ServiceMonitoringController extends Controller
         ]);
     }
 
-    public function showOrder(Request $request, string $uuid, ModuleAccessService $moduleAccess, SynchronizedOperationalData $synchronizedData): JsonResponse
+    public function showOrder(
+        Request $request,
+        string $uuid,
+        ModuleAccessService $moduleAccess,
+        SynchronizedOperationalData $synchronizedData,
+        SynchronizedServiceEntitlementFilter $entitlementFilter,
+    ): JsonResponse
     {
         [$business, $branch] = $this->businessAndBranch($request);
         $this->ensureAvailable($business, $branch, $moduleAccess);
+        $entitlementFilter->assertFeature($business, 'services');
         $order = $synchronizedData->services($business->id, $branch?->id)['orders']
             ->first(fn (array $record): bool => ($record['uuid'] ?? $record['_record_uuid']) === $uuid);
 
@@ -70,27 +90,55 @@ class ServiceMonitoringController extends Controller
         return response()->json(['data' => $order]);
     }
 
-    public function payments(Request $request, ModuleAccessService $moduleAccess, SynchronizedOperationalData $synchronizedData): JsonResponse
+    public function payments(
+        Request $request,
+        ModuleAccessService $moduleAccess,
+        SynchronizedOperationalData $synchronizedData,
+        SynchronizedServiceEntitlementFilter $entitlementFilter,
+    ): JsonResponse
     {
+        [$business] = $this->businessAndBranch($request);
+        $entitlementFilter->assertFeature($business, 'services');
+
         return response()->json(['data' => $this->serviceData($request, $moduleAccess, $synchronizedData)['payments']]);
     }
 
-    public function expenses(Request $request, ModuleAccessService $moduleAccess): JsonResponse
+    public function expenses(Request $request, ModuleAccessService $moduleAccess, SynchronizedServiceEntitlementFilter $entitlementFilter): JsonResponse
     {
         [$business, $branch] = $this->businessAndBranch($request);
         $this->ensureAvailable($business, $branch, $moduleAccess);
+        $entitlementFilter->assertFeature($business, 'service inventory');
 
         return response()->json(['data' => []]);
     }
 
-    public function allocations(Request $request, ModuleAccessService $moduleAccess, SynchronizedOperationalData $synchronizedData): JsonResponse
+    public function allocations(
+        Request $request,
+        ModuleAccessService $moduleAccess,
+        SynchronizedOperationalData $synchronizedData,
+        SynchronizedServiceEntitlementFilter $entitlementFilter,
+    ): JsonResponse
     {
+        [$business] = $this->businessAndBranch($request);
+        $entitlementFilter->assertFeature($business, 'service commissions');
+
         return response()->json(['data' => $this->serviceData($request, $moduleAccess, $synchronizedData)['allocations']]);
     }
 
-    public function settlements(Request $request, ModuleAccessService $moduleAccess, SynchronizedOperationalData $synchronizedData): JsonResponse
+    public function settlements(
+        Request $request,
+        ModuleAccessService $moduleAccess,
+        SynchronizedOperationalData $synchronizedData,
+        SynchronizedServiceEntitlementFilter $entitlementFilter,
+    ): JsonResponse
     {
-        return response()->json(['data' => $this->serviceData($request, $moduleAccess, $synchronizedData)['staff_earnings']]);
+        [$business] = $this->businessAndBranch($request);
+        $entitlementFilter->assertFeature($business, 'staff settlements');
+        $settlements = $this->serviceData($request, $moduleAccess, $synchronizedData)['staff_earnings']
+            ->where('type', 'settlement_payment')
+            ->values();
+
+        return response()->json(['data' => $settlements]);
     }
 
     /** @return array<string, mixed> */

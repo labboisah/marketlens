@@ -3,6 +3,7 @@
 namespace App\Livewire\Platform\Services;
 
 use App\Domain\Modules\Services\ModuleAccessService;
+use App\Domain\Services\Services\SynchronizedServiceEntitlementFilter;
 use App\Domain\Synchronization\Services\SynchronizedOperationalData;
 use App\Domain\Tenancy\Models\Business;
 use App\Domain\Tenancy\Services\BranchContext;
@@ -19,14 +20,20 @@ class ServicesModulePage extends Component
         BusinessContext $businessContext,
         BranchContext $branchContext,
         ModuleAccessService $moduleAccess,
+        SynchronizedServiceEntitlementFilter $entitlementFilter,
         SynchronizedOperationalData $synchronizedData,
     ): View {
         $business = Business::query()->with('branches')->findOrFail($businessContext->id());
         $branch = $business->branches->firstWhere('id', $branchContext->id());
+        $presentation = $entitlementFilter->apply(
+            $business,
+            $synchronizedData->services($business->id, $branch?->id),
+        );
 
         return view('livewire.platform.services.services-module-page', [
             'access' => $moduleAccess->resolve($business, BusinessModule::Services, $branch),
-            'data' => $synchronizedData->services($business->id, $branch?->id),
+            'data' => $presentation['data'],
+            'features' => $presentation['features'],
             'currency' => $business->default_currency,
         ])->title(BusinessModule::Services->displayName());
     }

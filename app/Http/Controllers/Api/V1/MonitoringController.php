@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Modules\Services\ModuleAccessService;
+use App\Domain\Services\Services\SynchronizedServiceEntitlementFilter;
 use App\Domain\Synchronization\Services\SynchronizedOperationalData;
 use App\Domain\Tenancy\Models\Business;
 use App\Enums\BusinessModule;
@@ -27,7 +28,12 @@ class MonitoringController extends Controller
         ]);
     }
 
-    public function services(Request $request, ModuleAccessService $moduleAccess, SynchronizedOperationalData $synchronizedData): SuccessResource
+    public function services(
+        Request $request,
+        ModuleAccessService $moduleAccess,
+        SynchronizedOperationalData $synchronizedData,
+        SynchronizedServiceEntitlementFilter $entitlementFilter,
+    ): SuccessResource
     {
         [$business, $branch] = $this->businessAndBranch($request);
         $access = $moduleAccess->resolve($business, BusinessModule::Services, $branch);
@@ -40,9 +46,14 @@ class MonitoringController extends Controller
             throw new OperatingModeUnavailableException(BranchOperatingMode::Services);
         }
 
+        $presentation = $entitlementFilter->apply(
+            $business,
+            $synchronizedData->services($business->id, $branch?->id),
+        );
+
         return new SuccessResource([
             'module_access' => $access->toArray(),
-            ...$synchronizedData->services($business->id, $branch?->id),
+            ...$presentation['data'],
         ]);
     }
 

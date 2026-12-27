@@ -8,6 +8,10 @@ use App\Domain\Billing\Services\SubscriptionManagementService;
 use App\Domain\Devices\Models\Device;
 use App\Domain\Devices\Services\ShopAppActivationService;
 use App\Domain\Licensing\Models\BusinessLicenseAssociation;
+use App\Domain\Licensing\Services\BusinessLicenseEntitlementService;
+use App\Domain\Licensing\Services\PlanMonthlyUsageService;
+use App\Domain\Synchronization\Models\SyncBatch;
+use App\Domain\Synchronization\Models\SyncRecord;
 use App\Domain\Tenancy\Models\Branch;
 use App\Domain\Tenancy\Models\Business;
 use App\Enums\AccountStatus;
@@ -87,6 +91,21 @@ it('renders owner subscription management with plan usage history options and bi
     $owner = subscriptionOwner();
     $plan = subscriptionPlan('Growth', 25000, ['Sales', 'Reports', '3 Branches', '2 Business Server devices', '5 Monitoring users']);
     [$business, $branch, $subscription] = subscriptionBusiness($owner, $plan, SubscriptionStatus::Trialing, now()->addDays(10));
+    BusinessLicenseAssociation::query()->create([
+        'business_id' => $business->id,
+        'provider' => 'kernelbridge',
+        'product_code' => 'MARKETLENS',
+        'license_uuid' => 'lic_subscription_page_render',
+        'subscription_uuid' => 'sub_subscription_page_render',
+        'status' => 'active',
+        'expires_at' => now()->addYear(),
+        'entitlements' => [
+            'marketlens.feature.sales-cash.sales' => true,
+            'marketlens.feature.monitoring-reporting.reports' => true,
+            'marketlens.limit.max_server_installations' => 2,
+        ],
+        'provider_metadata' => ['plan_name' => 'Growth'],
+    ]);
     $subscription->payments()->create([
         'amount_minor' => 25000,
         'currency' => 'NGN',
@@ -101,8 +120,8 @@ it('renders owner subscription management with plan usage history options and bi
         ->assertSee('Subscription management')
         ->assertSee('Current plan')
         ->assertSee('Growth')
-        ->assertSee('Usage against limits')
-        ->assertSee('Business Server devices')
+        ->assertSee('Monthly usage')
+        ->assertSee('Business Server installations')
         ->assertSee('Trial status')
         ->assertSee('Payment history')
         ->assertSee('Cancellation request')
@@ -164,6 +183,82 @@ it('lets subscription managers refresh the linked KernelBridge entitlements', fu
         ->and($license->fresh()->provider_metadata['plan_name'])->toBe('MarketLens Sales');
 });
 
+it('shows deduplicated calendar-month usage beside the assigned plan quotas', function (): void {
+    $owner = subscriptionOwner();
+    $plan = subscriptionPlan('Usage Plan', 25000, ['Production', 'Services']);
+    [$business, $branch] = subscriptionBusiness($owner, $plan);
+    $business->forceFill(['timezone' => 'UTC'])->save();
+    $device = Device::query()->create([
+        'business_id' => $business->id,
+        'branch_id' => $branch->id,
+        'name' => 'Usage Test Server',
+        'type' => 'shop_app',
+        'status' => DeviceStatus::Active,
+    ]);
+    $batch = SyncBatch::query()->create([
+        'business_id' => $business->id,
+        'branch_id' => $branch->id,
+        'device_id' => $device->id,
+        'uuid' => (string) Str::uuid(),
+    ]);
+    $currentMonth = now('UTC')->startOfMonth()->addDays(2);
+    $previousMonth = now('UTC')->startOfMonth()->subDay();
+    $record = function (string $entity, string $uuid, int $version, Carbon\CarbonInterface $occurredAt, array $payload = []) use ($business, $branch, $device, $batch): void {
+        SyncRecord::query()->create([
+            'sync_batch_id' => $batch->id,
+            'business_id' => $business->id,
+            'branch_id' => $branch->id,
+            'device_id' => $device->id,
+            'record_uuid' => $uuid,
+            'entity' => $entity,
+            'operation' => 'upsert',
+            'version' => $version,
+            'idempotency_key' => (string) Str::uuid(),
+            'payload_hash' => hash('sha256', $uuid.'-'.$version),
+            'status' => 'accepted',
+            'payload' => $payload,
+            'occurred_at' => $occurredAt,
+        ]);
+    };
+
+    $saleUuid = (string) Str::uuid();
+    $record('sale', $saleUuid, 1, $currentMonth);
+    $record('sale', $saleUuid, 2, $currentMonth->addHour());
+    $record('sale', (string) Str::uuid(), 1, $currentMonth->addHours(2));
+    $record('sale', (string) Str::uuid(), 1, $previousMonth);
+    $record('service_order', (string) Str::uuid(), 1, $currentMonth);
+
+    BusinessLicenseAssociation::query()->create([
+        'business_id' => $business->id,
+        'provider' => 'kernelbridge',
+        'product_code' => 'MARKETLENS',
+        'license_uuid' => 'lic_monthly_usage',
+        'subscription_uuid' => 'sub_monthly_usage',
+        'status' => 'active',
+        'expires_at' => now()->addYear(),
+        'entitlements' => [
+            'marketlens.limit.max_sales_transactions' => 25,
+            'marketlens.limit.max_service_orders' => 5,
+        ],
+    ]);
+
+    $usage = app(PlanMonthlyUsageService::class)->forBusiness($business, app(BusinessLicenseEntitlementService::class));
+    $rows = collect($usage['rows'])->keyBy(fn (array $row): string => substr($row['key'], strlen('marketlens.limit.')));
+
+    expect($usage['period']['start'])->toBe(now('UTC')->startOfMonth()->toDateString())
+        ->and($rows['max_sales_transactions']['used'])->toBe(2)
+        ->and($rows['max_sales_transactions']['limit'])->toBe(25)
+        ->and($rows['max_service_orders']['used'])->toBe(1)
+        ->and($rows['max_service_orders']['limit'])->toBe(5);
+
+    Livewire::actingAs($owner)
+        ->test(SubscriptionManagementPage::class)
+        ->assertSee('Monthly usage')
+        ->assertSee('Production batches')
+        ->assertSee('Service commission allocations')
+        ->assertSee('Not included');
+});
+
 it('saves billing profiles and records cancellation requests without deleting business data', function (): void {
     $owner = subscriptionOwner();
     $plan = subscriptionPlan('Starter', 10000, ['Sales']);
@@ -219,14 +314,16 @@ it('restricts premium features after the configurable grace period while keeping
 
     expect(app(SubscriptionManagementService::class)->allowsOperationalAccess($business->currentSubscription))->toBeFalse();
 
-    $this->actingAs($owner)
+    $this->withoutMiddleware(\App\Http\Middleware\EnsureOnboardingIsCompleted::class)
+        ->actingAs($owner)
         ->withSession(['platform.business_id' => $business->id, 'platform.branch_id' => $branch->id])
         ->get(route('platform.dashboard'))
         ->assertOk()
         ->assertSee('Subscription')
         ->assertDontSee(route('platform.sales'));
 
-    $this->actingAs($owner)
+    $this->withoutMiddleware(\App\Http\Middleware\EnsureOnboardingIsCompleted::class)
+        ->actingAs($owner)
         ->withSession(['platform.business_id' => $business->id, 'platform.branch_id' => $branch->id])
         ->get(route('platform.subscription'))
         ->assertOk()

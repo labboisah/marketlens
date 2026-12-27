@@ -139,7 +139,7 @@ Route::middleware(['auth', 'verified', 'account.active', 'legal.accepted', 'onbo
     Route::get('/purchases', PurchaseMonitoringPage::class)->middleware('feature.available:purchases,suppliers,reports')->name('platform.purchases');
     Route::get('/billing-documents', BillingDocumentsMonitoringPage::class)->middleware('feature.available:reports')->name('platform.billing-documents');
     Route::get('/staff/performance', StaffPerformanceMonitoringPage::class)->middleware('feature.available:cashier shifts,reports,staff accountability')->name('platform.staff-performance');
-    Route::get('/branches/monitoring', MultiBranchMonitoringPage::class)->name('platform.branch-monitoring');
+    Route::get('/branches/monitoring', MultiBranchMonitoringPage::class)->middleware('feature.available:remote dashboard,reports')->name('platform.branch-monitoring');
     Route::get('/branches', BranchManagementPage::class)->name('platform.branches');
     Route::get('/restore-points', \App\Livewire\Platform\Backups\RestorePointManagementPage::class)->name('platform.restore-points');
     Route::get('/devices', DeviceActivationPage::class)->name('platform.devices');

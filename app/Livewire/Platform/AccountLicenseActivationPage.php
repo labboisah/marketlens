@@ -137,20 +137,12 @@ class AccountLicenseActivationPage extends Component
             default => strtoupper((string) config('kernelbridge.product_code', 'Product')),
         };
 
-        return view('platform.account-license-activation', [
+        return view('kernelbridge-licensing::installation', [
             'businessName' => $this->business?->name,
             'license' => $license,
+            'licenseActive' => $license?->status === 'active',
             'productName' => $productName,
-            'canManageLicense' => $this->business !== null,
-            'initialAccountLink' => $license
-                && is_string(data_get($license->provider_metadata, 'account_link_uuid'))
-                && in_array(data_get($license->provider_metadata, 'account_link_status'), ['pending', 'approved', 'rejected', 'revoked'], true)
-                    ? [
-                        'linkId' => data_get($license->provider_metadata, 'account_link_uuid'),
-                        'status' => data_get($license->provider_metadata, 'account_link_status'),
-                    ]
-                    : null,
-        ])->layout('layouts.kernelbridge-activation');
+        ])->layout('kernelbridge-licensing::layouts.installation');
     }
 
     private function ownedBusinessForCurrentContext(User $user): ?Business

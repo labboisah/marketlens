@@ -283,8 +283,9 @@ it('lets owners activate a business license from the account activation page', f
     $this->actingAs($user)
         ->get(route('platform.account-license-activation'))
         ->assertOk()
-        ->assertSee('kernelbridge-account-activation')
-        ->assertDontSee('vendor/kernelbridge-licensing/activation.css');
+        ->assertSee('kb-page')
+        ->assertSee('Connect MarketLens to KernelBridge.')
+        ->assertSee('vendor/kernelbridge-licensing/activation.css');
 
     expect(file_exists(public_path('vendor/kernelbridge-licensing/activation.css')))->toBeTrue()
         ->and(file_exists(public_path('vendor/kernelbridge-licensing/kernelbridge-logo.png')))->toBeTrue();
