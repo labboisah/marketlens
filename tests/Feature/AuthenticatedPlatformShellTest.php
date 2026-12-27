@@ -108,6 +108,20 @@ it('resolves selected business and branch server side for the authenticated owne
         ->assertSessionHas('platform.branch_id', $ownedBranch->id);
 });
 
+it('does not eagerly load branches for every accessible business', function (): void {
+    $owner = platformShellUser();
+    $plan = platformShellPlan('Basic', ['Sales', 'Inventory']);
+    platformShellBusiness($owner, 'First Stores', $plan);
+    platformShellBusiness($owner, 'Second Stores', $plan);
+
+    $businesses = $owner->fresh()->accessibleBusinesses();
+
+    expect($businesses)->toHaveCount(2);
+    foreach ($businesses as $business) {
+        expect($business->relationLoaded('branches'))->toBeFalse();
+    }
+});
+
 it('rejects branch selector updates outside the selected business', function (): void {
     $owner = platformShellUser();
     $otherOwner = platformShellUser();

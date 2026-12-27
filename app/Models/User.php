@@ -83,9 +83,8 @@ class User extends Authenticatable implements MustVerifyEmail
     /** @return Collection<int, Business> */
     public function accessibleBusinesses(): Collection
     {
-        $owned = $this->ownedBusinesses()->with(['branches', 'currentSubscription.plan.features'])->get();
+        $owned = $this->ownedBusinesses()->get();
         $monitored = $this->monitoringBusinesses()
-            ->with(['branches', 'currentSubscription.plan.features'])
             ->wherePivot('status', 'active')
             ->wherePivotNull('suspended_at')
             ->wherePivotNull('revoked_at')
