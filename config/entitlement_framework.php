@@ -3,11 +3,12 @@
 return [
     'schema_version' => 1,
     'product_code' => env('KERNELBRIDGE_PRODUCT_CODE', 'MARKETLENS'),
-    'catalog_revision' => (int) env('MARKETLENS_ENTITLEMENT_CATALOG_REVISION', 2),
+    'catalog_revision' => (int) env('MARKETLENS_ENTITLEMENT_CATALOG_REVISION', 3),
     'module_groups' => [
         'retail-operations' => ['sales-cash', 'inventory-supply'],
         'mode-capabilities' => ['production', 'services', 'shareholders'],
         'monitoring-reporting' => ['monitoring-reporting', 'support-integrations'],
+        'deployment-and-branding' => ['deployment-mode', 'branding'],
     ],
     'modules' => [
         'sales-cash' => [
@@ -70,6 +71,20 @@ return [
                 'priority_support' => 'Receive priority support under the subscription.',
             ],
         ],
+        'deployment-mode' => [
+            'description' => 'Choose the licensed deployment topology for the business account.',
+            'features' => [
+                'deployment_single_standalone' => 'Run one standalone Business Server and client installation on a single computer.',
+                'deployment_multi_standalone' => 'Run multiple independent standalone installations with separate operational data.',
+                'deployment_network' => 'Run Business Server installations for branches with multiple Business App clients connected over the local network.',
+            ],
+        ],
+        'branding' => [
+            'description' => 'Customize the MarketLens installation with the business brand.',
+            'features' => [
+                'branding_customization' => 'Customize the installed application branding, including logo, colors, and themes.',
+            ],
+        ],
     ],
     'module_capabilities' => [
         'sales-cash' => 'marketlens.module.sales-cash',
@@ -79,6 +94,8 @@ return [
         'shareholders' => 'marketlens.module.shareholders',
         'monitoring-reporting' => 'marketlens.module.monitoring-reporting',
         'support-integrations' => 'marketlens.module.support-integrations',
+        'deployment-mode' => 'marketlens.module.deployment-mode',
+        'branding' => 'marketlens.module.branding',
     ],
     'feature_capabilities' => [
         'sales' => 'marketlens.feature.sales-cash.sales',
@@ -106,6 +123,27 @@ return [
         'reports' => 'marketlens.feature.monitoring-reporting.reports',
         'api_integration' => 'marketlens.feature.support-integrations.api-integration',
         'priority_support' => 'marketlens.feature.support-integrations.priority-support',
+        'deployment_single_standalone' => 'marketlens.deployment-mode.single-standalone',
+        'deployment_multi_standalone' => 'marketlens.deployment-mode.multi-standalone',
+        'deployment_network' => 'marketlens.deployment-mode.network',
+        'branding_customization' => 'marketlens.branding.customization',
+    ],
+    'deployment_modes' => [
+        'single_standalone' => [
+            'label' => 'Single standalone',
+            'description' => 'One standalone Business Server and client installation on a single computer.',
+            'grant' => 'marketlens.deployment-mode.single-standalone',
+        ],
+        'multi_standalone' => [
+            'label' => 'Multi-standalone',
+            'description' => 'Multiple independent standalone installations with separate operational data.',
+            'grant' => 'marketlens.deployment-mode.multi-standalone',
+        ],
+        'network' => [
+            'label' => 'Network',
+            'description' => 'Branch Business Servers serve multiple Business App clients over the local network.',
+            'grant' => 'marketlens.deployment-mode.network',
+        ],
     ],
     'limit_capabilities' => [
         'marketlens.limit.max_branches' => [

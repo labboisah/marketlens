@@ -106,6 +106,19 @@ production branches; sales, production, and services workflows each require
 their corresponding configured mode. Shareholder access remains independently
 controlled by its module entitlement and user permissions.
 
+## Deployment modes
+
+Deployment topology is separate from branch operating modes. In
+`single_standalone`, the Business Server's local application provides
+role-based operational access on that computer without requiring a separate
+Business App client. In `multi_standalone`, each independent Server
+installation has its own local users and operational data. In `network`, the
+Server management interface is administrator-only and operational users connect
+through authorized Business App clients. In all modes, the Server API remains
+the authorization boundary and the Server remains the operational source of
+truth. See [Deployment and Business Server Entitlement Requirements](deployment-entitlement-enforcement.md)
+for the activation contract and enforcement criteria.
+
 
 ## Recovery and desktop release trust
 

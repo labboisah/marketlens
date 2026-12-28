@@ -126,6 +126,31 @@ class BusinessLicenseEntitlementService
         return false;
     }
 
+    /**
+     * @return list<array{key: string, label: string, description: string, available: bool}>
+     */
+    public function deploymentModes(Business $business): array
+    {
+        $entitlements = $this->effectiveEntitlements($business);
+
+        return collect(config('entitlement_framework.deployment_modes', []))
+            ->map(fn (array $mode, string $key): array => [
+                'key' => $key,
+                'label' => $mode['label'],
+                'description' => $mode['description'],
+                'available' => ($entitlements[$mode['grant']] ?? false) === true,
+            ])
+            ->values()
+            ->all();
+    }
+
+    public function allowsDeploymentMode(Business $business, string $mode): bool
+    {
+        $selectedMode = collect($this->deploymentModes($business))->firstWhere('key', $mode);
+
+        return is_array($selectedMode) && $selectedMode['available'];
+    }
+
     public function limit(Business $business, string $key): int|string|null
     {
         $license = $this->license($business);

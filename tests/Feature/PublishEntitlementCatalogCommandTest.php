@@ -11,6 +11,7 @@ it('validates the MarketLens entitlement catalog and its calendar-month limits',
 
     expect($validation['valid'])->toBeTrue($validation['error'] ?? 'Catalog validation failed.')
         ->and($catalog['product_code'])->toBe('MARKETLENS')
+        ->and($catalog['catalog_revision'])->toBe(3)
         ->and($catalog['plans'])->toBe([]);
 
     $capabilities = collect($catalog['packages'])
@@ -33,6 +34,10 @@ it('validates the MarketLens entitlement catalog and its calendar-month limits',
             'marketlens.limit.max_production_batches',
             'marketlens.limit.max_service_orders',
             'marketlens.limit.max_staff_settlements',
+            'marketlens.deployment-mode.single-standalone',
+            'marketlens.deployment-mode.multi-standalone',
+            'marketlens.deployment-mode.network',
+            'marketlens.branding.customization',
         );
 
     $monthlyLimits = $capabilities
@@ -58,7 +63,7 @@ it('publishes the catalog only after local validation', function (): void {
         'https://kernelbridge.example/api/v1/platform/entitlement-catalogs' => Http::response([
             'data' => [
                 'product_code' => 'MARKETLENS',
-                'catalog_revision' => 2,
+                'catalog_revision' => 3,
                 'idempotent' => false,
             ],
         ]),
@@ -70,7 +75,7 @@ it('publishes the catalog only after local validation', function (): void {
     Http::assertNothingSent();
 
     $this->artisan('kernelbridge:publish-entitlement-catalog')
-        ->expectsOutputToContain('Published MarketLens entitlement catalog revision 2.')
+        ->expectsOutputToContain('Published MarketLens entitlement catalog revision 3.')
         ->assertExitCode(0);
 
     Http::assertSent(fn (ClientRequest $request): bool =>

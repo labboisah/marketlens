@@ -44,9 +44,22 @@ Use stable lowercase snake-case keys. The feature key is an API contract, not a 
 | `max_client_app_devices` | Integer | Business/license | Maximum active and pending Business App devices across the licensed business |
 | `max_operational_users` | Integer or `unlimited` | Business/license | Optional; do not sell until consistently enforced in Platform and Business Server |
 
+Deployment topology is a separate business-account selection from branch operating modes. The account may select only a deployment mode granted by its active license:
+
+| Deployment mode | Catalog grant | Account behavior |
+| --- | --- | --- |
+| Single standalone | `marketlens.deployment-mode.single-standalone` | One Business Server installation on one computer; its local application serves authorized operational roles without requiring a separate Business App client |
+| Multi-standalone | `marketlens.deployment-mode.multi-standalone` | Multiple independent Business Server installations, each with separate operational data and its own local role-based application |
+| Network | `marketlens.deployment-mode.network` | Branch Business Servers can serve authorized Business App clients; only administrators use the Server management interface, and branch/server/client limits continue to apply |
+
+Branding is independent of deployment mode. `marketlens.branding.customization` enables business branding customization (logo, colors, and themes) for supported installations. The grant does not itself configure or propagate branding assets.
+Platform settings reject a deployment-mode change unless the active license grants it. New Server activation codes and activation redemption also require the selected mode to remain licensed.
+
+See [Deployment and Business Server Entitlement Requirements](../architecture/deployment-entitlement-enforcement.md) for activation, runtime enforcement, standalone login, network access, and acceptance requirements across the Platform, Business Server, and Business App.
+
 ## Published catalog keys
 
-MarketLens publishes module grants as `marketlens.module.<module>` and feature grants as `marketlens.feature.<module>.<feature>`. Revision 2 includes these feature groups:
+MarketLens publishes module grants as `marketlens.module.<module>` and feature grants as `marketlens.feature.<module>.<feature>`. Revision 3 adds deployment-mode and branding grants alongside these feature groups:
 
 | Module | Feature grants |
 | --- | --- |
@@ -57,6 +70,8 @@ MarketLens publishes module grants as `marketlens.module.<module>` and feature g
 | `shareholders` | `shareholders` |
 | `monitoring-reporting` | `monitoring`, `reports` |
 | `support-integrations` | `api-integration`, `priority-support` |
+| `deployment-mode` | `single-standalone`, `multi-standalone`, `network` |
+| `branding` | `customization` |
 
 KernelBridge plan administrators assign boolean grants and finite values or `unlimited` to limit keys after `kernelbridge:publish-entitlement-catalog`.
 
@@ -120,7 +135,7 @@ The linked-license response consumed by MarketLens provides:
 - Entitlement values and the feature catalog snapshot forwarded by Platform to activated Business Servers.
 - Clear errors for unpaid, expired, suspended, revoked, wrong-product, activation-limit, and invalid-license cases.
 
-The MarketLens Platform normalizes provider grants and exposes an effective entitlement map plus catalog snapshot in activation and status payloads. Business Server persists that snapshot and returns it from `/api/v1/system/status` for Business App status display. The Business App does not receive KernelBridge credentials. Business Server must not call KernelBridge on every sale or local request.
+The MarketLens Platform normalizes provider grants and exposes an effective entitlement map, selected business deployment mode, and catalog snapshot in activation and status payloads. The selected mode is included at `branch_settings.deployment_mode`; Business Server should refresh it from the Platform status payload and enforce it together with the verified signed entitlement snapshot. Cached Platform entitlement data alone must not grant an operation denied by the signed license. Business Server persists the effective status and returns it from `/api/v1/system/status` for Business App status display. The Business App does not receive KernelBridge credentials. Business Server must not call KernelBridge on every sale or local request.
 
 ## Configuration and client credential boundaries
 

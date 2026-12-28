@@ -34,6 +34,7 @@ class BusinessSettingsService
             'state' => $data['state'] ?? null,
             'local_government_area' => $data['local_government_area'] ?? null,
             'business_type' => $data['business_type'] ?? null,
+            'deployment_mode' => $data['deployment_mode'] ?? $business->deployment_mode ?? 'network',
             'default_currency' => strtoupper((string) $data['default_currency']),
             'timezone' => $data['timezone'],
             'preferred_language' => $data['preferred_language'],

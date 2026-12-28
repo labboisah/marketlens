@@ -52,6 +52,9 @@ class ShopAppActivationService
         } else {
             $this->assertDeviceLimit($business, (string) $data['device_type']);
         }
+        if ($usesKernelBridgeLicense) {
+            $this->assertDeploymentModeEntitled($business);
+        }
 
         $version = $this->resolveAllowedVersion($data['application_version_id'] ?? null);
         $code = $this->generateCode();
@@ -119,6 +122,14 @@ class ShopAppActivationService
 
         $branch = Branch::query()->findOrFail($device->branch_id);
         $business = Business::query()->with('currentSubscription')->findOrFail($device->business_id);
+        $usesKernelBridgeLicense = $requiresKernelBridgeGrant
+            || ($device->type === 'client_app' && $this->licenseEntitlements->license($business) !== null);
+        if ($requiresKernelBridgeGrant) {
+            $this->activeKernelBridgeLicense($business);
+        }
+        if ($usesKernelBridgeLicense) {
+            $this->assertDeploymentModeEntitled($business);
+        }
         $installationUuid = trim((string) ($payload['installation_uuid'] ?? ''));
 
         try {
@@ -171,6 +182,7 @@ class ShopAppActivationService
             'enabled_modules' => $this->enabledModules($business, $branch),
             'branch_settings' => [
                 'business_modules' => $business->module_settings ?? [],
+                'deployment_mode' => $business->deployment_mode ?? 'network',
                 'branch_modules' => $branch->module_settings ?? [],
                 'operating_modes' => $branch->operating_modes ?? ['sales'],
                 'branch_code' => $branch->code,
@@ -407,6 +419,16 @@ class ShopAppActivationService
         return $license;
     }
 
+    private function assertDeploymentModeEntitled(Business $business): void
+    {
+        $mode = $business->deployment_mode ?? 'network';
+        if (! $this->licenseEntitlements->allowsDeploymentMode($business, $mode)) {
+            throw ValidationException::withMessages([
+                'license' => 'The active KernelBridge license does not include the selected deployment mode.',
+            ]);
+        }
+    }
+
     private function assertServerInstallationCapacity(Business $business, ?Device $currentDevice = null): void
     {
         $license = $this->activeKernelBridgeLicense($business);
@@ -570,6 +592,7 @@ class ShopAppActivationService
             'enabled_modules' => $this->enabledModules($business, $branch),
             'branch_settings' => [
                 'business_modules' => $business->module_settings ?? [],
+                'deployment_mode' => $business->deployment_mode ?? 'network',
                 'branch_modules' => $branch->module_settings ?? [],
                 'operating_modes' => $branch->operating_modes ?? ['sales'],
                 'branch_code' => $branch->code,

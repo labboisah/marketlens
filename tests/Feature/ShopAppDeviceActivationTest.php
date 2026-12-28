@@ -122,8 +122,68 @@ it('lets business owners generate hashed short-lived activation codes', function
         ->and(AuditLog::query()->where('action', 'device.activation_created')->exists())->toBeTrue();
 });
 
+it('rejects new installation activation codes when the selected deployment mode is not licensed', function (): void {
+    [$user, $business, $branch] = deviceActivationFixture();
+    config(['kernelbridge.enforce_server_grants' => true]);
+    $business->forceFill(['deployment_mode' => 'network'])->save();
+    BusinessLicenseAssociation::query()->create([
+        'business_id' => $business->id,
+        'provider' => 'kernelbridge',
+        'product_code' => 'MARKETLENS',
+        'license_uuid' => 'license-single-standalone',
+        'subscription_uuid' => 'subscription-single-standalone',
+        'status' => 'active',
+        'expires_at' => now()->addMonth(),
+        'entitlements' => [
+            'marketlens.deployment-mode.single-standalone' => true,
+            'marketlens.limit.max_server_installations' => 2,
+        ],
+    ]);
+
+    expect(fn () => app(ShopAppActivationService::class)->createActivation($business, $branch, $user, [
+        'device_label' => 'Main Business Server',
+        'device_type' => 'shop_app',
+        'expires_at' => now()->addMinutes(30),
+        'application_version_id' => null,
+    ]))->toThrow(ValidationException::class, 'The active KernelBridge license does not include the selected deployment mode.');
+});
+
+it('rechecks the deployment-mode grant when a pending server activation is redeemed', function (): void {
+    [$user, $business, $branch] = deviceActivationFixture();
+    config(['kernelbridge.enforce_server_grants' => true]);
+    BusinessLicenseAssociation::query()->create([
+        'business_id' => $business->id,
+        'provider' => 'kernelbridge',
+        'product_code' => 'MARKETLENS',
+        'license_uuid' => 'license-network-deployment',
+        'subscription_uuid' => 'subscription-network-deployment',
+        'status' => 'active',
+        'expires_at' => now()->addMonth(),
+        'entitlements' => [
+            'marketlens.deployment-mode.network' => true,
+            'marketlens.limit.max_server_installations' => 2,
+        ],
+    ]);
+    $business->forceFill(['deployment_mode' => 'network'])->save();
+    $activation = app(ShopAppActivationService::class)->createActivation($business, $branch, $user, [
+        'device_label' => 'Main Business Server',
+        'device_type' => 'shop_app',
+        'expires_at' => now()->addMinutes(30),
+        'application_version_id' => null,
+    ]);
+    $business->forceFill(['deployment_mode' => 'single_standalone'])->save();
+
+    expect(fn () => app(ShopAppActivationService::class)->activate([
+        'activation_code' => $activation['code'],
+        'device_identity' => 'machine-guid-123',
+        'installation_uuid' => '00000000-0000-4000-8000-000000000801',
+        'app_version' => '1.0.0',
+    ]))->toThrow(ValidationException::class, 'The active KernelBridge license does not include the selected deployment mode.');
+});
+
 it('allows a Business Server to safely retry activation with the same installation identity', function (): void {
     [$user, $business, $branch] = deviceActivationFixture(deviceActivationPlan(['More Business App devices']));
+    $business->forceFill(['deployment_mode' => 'multi_standalone'])->save();
     $branch->forceFill(['operating_modes' => ['sales', 'production']])->save();
     $version = publishedShopVersion('2.1.0');
     $result = app(ShopAppActivationService::class)->createActivation($business, $branch, $user, [
@@ -168,6 +228,7 @@ it('allows a Business Server to safely retry activation with the same installati
         ->assertJsonPath('data.business_name', 'Ada Stores')
         ->assertJsonPath('data.branch_name', 'Main Branch')
         ->assertJsonPath('data.subscription_state', 'trialing')
+        ->assertJsonPath('data.branch_settings.deployment_mode', 'multi_standalone')
         ->assertJsonPath('data.branch_settings.operating_modes', ['sales', 'production'])
         ->assertJsonPath('data.sync_protocol_version', '1.0');
 
@@ -184,6 +245,7 @@ it('allows a Business Server to safely retry activation with the same installati
     $this->withToken($credential)
         ->getJson(route('api.v1.device.status'))
         ->assertOk()
+        ->assertJsonPath('data.branch_settings.deployment_mode', 'multi_standalone')
         ->assertJsonPath('data.branch_settings.operating_modes', ['services']);
 
     $retry = $this
@@ -244,7 +306,10 @@ it('generates and redeems Business App codes using the linked KernelBridge devic
         'subscription_uuid' => '00000000-0000-4000-8000-000000000902',
         'status' => 'active',
         'expires_at' => now()->addYear(),
-        'entitlements' => ['max_client_app_devices' => 1],
+        'entitlements' => [
+            'marketlens.deployment-mode.network' => true,
+            'max_client_app_devices' => 1,
+        ],
         'provider_metadata' => [
             'account_link_uuid' => '00000000-0000-4000-8000-000000000903',
             'account_link_status' => 'approved',
@@ -345,7 +410,10 @@ it('issues a KernelBridge installation code only for an approved account link', 
         'subscription_uuid' => '00000000-0000-4000-8000-000000000502',
         'status' => 'active',
         'expires_at' => now()->addYear(),
-        'entitlements' => ['max_server_installations' => 2],
+        'entitlements' => [
+            'marketlens.deployment-mode.network' => true,
+            'max_server_installations' => 2,
+        ],
         'provider_metadata' => [
             'plan_name' => 'MarketLens Sales',
             'plan_uuid' => 'kb-plan-sales',
@@ -439,6 +507,7 @@ it('passes linked KernelBridge plan entitlements to Business Server without a lo
         'status' => 'active',
         'expires_at' => now()->addYear(),
         'entitlements' => [
+            'marketlens.deployment-mode.network' => true,
             'mode_sales' => true,
             'mode_production' => true,
             'mode_services' => false,
@@ -549,6 +618,7 @@ it('sends namespaced Production grants and usage quotas to an activated Business
         'status' => 'active',
         'expires_at' => now()->addYear(),
         'entitlements' => [
+            'marketlens.deployment-mode.network' => true,
             'marketlens.module.production' => true,
             'marketlens.feature.production.production' => true,
             'marketlens.feature.production.machines' => true,

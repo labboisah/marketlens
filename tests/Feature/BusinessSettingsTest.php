@@ -3,6 +3,7 @@
 use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Licensing\Models\BusinessLicenseAssociation;
 use App\Domain\Notifications\Models\AlertNotificationPreference;
 use App\Domain\Settings\Models\BusinessDataExport;
 use App\Domain\Settings\Models\BusinessTrustedDevice;
@@ -73,6 +74,20 @@ function businessSettingsFixture(): array
 
 it('renders business settings pages and account navigation', function (): void {
     [$owner, $business, $branch] = businessSettingsFixture();
+    BusinessLicenseAssociation::query()->create([
+        'business_id' => $business->id,
+        'provider' => 'kernelbridge',
+        'product_code' => 'MARKETLENS',
+        'license_uuid' => 'license-settings-page',
+        'subscription_uuid' => 'subscription-settings-page',
+        'status' => 'active',
+        'expires_at' => now()->addMonth(),
+        'entitlements' => [
+            'marketlens.deployment-mode.single-standalone' => true,
+            'marketlens.deployment-mode.multi-standalone' => true,
+            'marketlens.deployment-mode.network' => true,
+        ],
+    ]);
 
     $this->actingAs($owner)
         ->withSession(['platform.business_id' => $business->id, 'platform.branch_id' => $branch->id])
@@ -80,6 +95,10 @@ it('renders business settings pages and account navigation', function (): void {
         ->assertOk()
         ->assertSee('Business settings')
         ->assertSee('General settings')
+        ->assertSee('Deployment mode')
+        ->assertSee('Single standalone')
+        ->assertSee('Multi-standalone')
+        ->assertSee('Network')
         ->assertSee('Monitoring settings')
         ->assertSee('Notification settings')
         ->assertSee('Security settings')
@@ -134,6 +153,59 @@ it('updates general and monitoring settings with audit logging', function (): vo
         ->and($business->monitoring_preferences['summary_display_preferences']['inventory'])->toBeFalse()
         ->and(AuditLog::query()->where('business_id', $business->id)->where('action', 'business_settings.general_updated')->exists())->toBeTrue()
         ->and(AuditLog::query()->where('business_id', $business->id)->where('action', 'business_settings.monitoring_updated')->exists())->toBeTrue();
+});
+
+it('allows a business to select only a deployment mode granted by its active license', function (): void {
+    [$owner, $business] = businessSettingsFixture();
+    BusinessLicenseAssociation::query()->create([
+        'business_id' => $business->id,
+        'provider' => 'kernelbridge',
+        'product_code' => 'MARKETLENS',
+        'license_uuid' => 'license-deployment-mode',
+        'subscription_uuid' => 'subscription-deployment-mode',
+        'status' => 'active',
+        'expires_at' => now()->addMonth(),
+        'entitlements' => [
+            'marketlens.deployment-mode.multi-standalone' => true,
+            'marketlens.branding.customization' => true,
+        ],
+    ]);
+
+    Livewire::actingAs($owner)
+        ->test(BusinessSettingsPage::class)
+        ->set('deploymentMode', 'multi_standalone')
+        ->call('saveGeneral')
+        ->assertHasNoErrors();
+
+    expect($business->fresh()->deployment_mode)->toBe('multi_standalone');
+
+    expect(collect(app(\App\Domain\Licensing\Services\BusinessLicenseEntitlementService::class)
+        ->featureCatalog($business))
+        ->firstWhere('key', 'marketlens.branding.customization')['available'])->toBeTrue();
+});
+
+it('rejects selecting a deployment mode that is not granted by the active license', function (): void {
+    [$owner, $business] = businessSettingsFixture();
+    BusinessLicenseAssociation::query()->create([
+        'business_id' => $business->id,
+        'provider' => 'kernelbridge',
+        'product_code' => 'MARKETLENS',
+        'license_uuid' => 'license-network-only',
+        'subscription_uuid' => 'subscription-network-only',
+        'status' => 'active',
+        'expires_at' => now()->addMonth(),
+        'entitlements' => [
+            'marketlens.deployment-mode.network' => true,
+        ],
+    ]);
+
+    Livewire::actingAs($owner)
+        ->test(BusinessSettingsPage::class)
+        ->set('deploymentMode', 'single_standalone')
+        ->call('saveGeneral')
+        ->assertHasErrors(['deploymentMode']);
+
+    expect($business->fresh()->deployment_mode)->toBe('network');
 });
 
 it('rejects a default branch from another business', function (): void {

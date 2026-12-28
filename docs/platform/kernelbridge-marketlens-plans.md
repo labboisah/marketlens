@@ -16,7 +16,7 @@ For feature keys and enforcement semantics, see [KernelBridge MarketLens Feature
 | Category | Business / Retail |
 | Purchase scope | One subscription/license for a business account; entitlements may cover multiple branches and Business Server installations |
 
-The business industry (for example pharmacy or supermarket) is profile data, not a plan. Plans grant capabilities and limits. A branch independently selects one or more operating modes allowed by the business plan.
+The business industry (for example pharmacy or supermarket) is profile data, not a plan. Plans grant capabilities and limits. A business account selects one licensed deployment mode; a branch independently selects one or more operating modes allowed by the business plan. Network mode can cover multiple branches, subject to the branch and server-installation limits.
 
 ## Existing catalogue warning
 
@@ -41,6 +41,8 @@ Use product-specific plan slugs. These four are a starting point only; add mixed
 | `marketlens-complete` | Included | Included | Included | Decide: included or excluded | Businesses using multiple operating modes |
 
 “Optional” above is a product decision, not an implied entitlement. A plan must explicitly grant the modes the customer purchased. If KernelBridge does not support MarketLens feature add-ons and proration, do not present production, services, or shareholders as separately purchasable add-ons. Use plan variants instead.
+
+Deployment mode is a separate plan grant from sales, production, or services operating modes. Assign the appropriate deployment grant (`marketlens.deployment-mode.single-standalone`, `marketlens.deployment-mode.multi-standalone`, or `marketlens.deployment-mode.network`) to each plan. Do not grant incompatible modes together unless the customer is intended to choose among them. Branding is an independent optional capability (`marketlens.branding.customization`); enabling it does not change the deployment mode.
 
 If shareholders is meant to be available to every MarketLens customer, include its entitlement on every plan. Otherwise decide whether it is an add-on supported by the purchase/change workflow or a separate plan variant. Do not use a branch operating mode to represent shareholders.
 

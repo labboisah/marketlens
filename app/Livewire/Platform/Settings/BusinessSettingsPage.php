@@ -3,6 +3,7 @@
 namespace App\Livewire\Platform\Settings;
 
 use App\Domain\Audit\Models\AuditLog;
+use App\Domain\Licensing\Services\BusinessLicenseEntitlementService;
 use App\Domain\Notifications\Models\AlertNotificationPreference;
 use App\Domain\Settings\Models\BusinessDataExport;
 use App\Domain\Modules\Services\ModuleAccessService;
@@ -19,6 +20,7 @@ use App\Enums\SettlementFrequency;
 use App\Enums\ShareholderDistributionBasis;
 use App\Enums\ShareholderOwnershipType;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -48,6 +50,8 @@ class BusinessSettingsPage extends Component
     public string $localGovernmentArea = '';
 
     public string $businessType = '';
+
+    public string $deploymentMode = 'network';
 
     public string $defaultCurrency = 'NGN';
 
@@ -97,6 +101,7 @@ class BusinessSettingsPage extends Component
         $this->state = $business->state ?? '';
         $this->localGovernmentArea = $business->local_government_area ?? '';
         $this->businessType = $business->business_type ?? '';
+        $this->deploymentMode = $business->deployment_mode ?? 'network';
         $this->defaultCurrency = $business->default_currency ?? 'NGN';
         $this->timezone = $business->timezone ?? 'Africa/Lagos';
         $this->preferredLanguage = $business->preferred_language ?? 'en';
@@ -111,13 +116,18 @@ class BusinessSettingsPage extends Component
         $this->moduleSettings = $this->defaultModuleSettings($business);
     }
 
-    public function render(BusinessContext $businessContext, BusinessSettingsService $settings): View
+    public function render(
+        BusinessContext $businessContext,
+        BusinessSettingsService $settings,
+        BusinessLicenseEntitlementService $licenseEntitlements,
+    ): View
     {
         $business = $this->currentBusiness($businessContext);
         $this->authorize('view', $business);
 
         return view('livewire.platform.settings.business-settings-page', [
             'business' => $business,
+            'deploymentModes' => $licenseEntitlements->deploymentModes($business),
             'branches' => $business->branches()->orderBy('name')->get(),
             'notificationCategories' => $this->notificationCategories(),
             'notificationChannels' => $this->notificationChannels(),
@@ -150,7 +160,11 @@ class BusinessSettingsPage extends Component
         ])->title('Business settings');
     }
 
-    public function saveGeneral(BusinessContext $businessContext, BusinessSettingsService $settings): void
+    public function saveGeneral(
+        BusinessContext $businessContext,
+        BusinessSettingsService $settings,
+        BusinessLicenseEntitlementService $licenseEntitlements,
+    ): void
     {
         $business = $this->currentBusiness($businessContext);
         $this->authorize('manageSettings', $business);
@@ -165,10 +179,18 @@ class BusinessSettingsPage extends Component
             'state' => ['nullable', 'string', 'max:120'],
             'localGovernmentArea' => ['nullable', 'string', 'max:120'],
             'businessType' => ['nullable', 'string', 'max:120'],
+            'deploymentMode' => ['required', Rule::in(array_keys(config('entitlement_framework.deployment_modes', [])))],
             'defaultCurrency' => ['required', 'string', 'size:3'],
             'timezone' => ['required', 'timezone', 'max:80'],
             'preferredLanguage' => ['required', 'string', 'max:20'],
         ]);
+
+        if ($validated['deploymentMode'] !== ($business->deployment_mode ?? 'network')
+            && ! $licenseEntitlements->allowsDeploymentMode($business, $validated['deploymentMode'])) {
+            throw ValidationException::withMessages([
+                'deploymentMode' => 'The active license does not include this deployment mode.',
+            ]);
+        }
 
         $logoPath = $business->logo_path;
         if ($validated['logo'] instanceof TemporaryUploadedFile) {
@@ -185,6 +207,7 @@ class BusinessSettingsPage extends Component
             'state' => $validated['state'] ?: null,
             'local_government_area' => $validated['localGovernmentArea'] ?: null,
             'business_type' => $validated['businessType'] ?: null,
+            'deployment_mode' => $validated['deploymentMode'],
             'default_currency' => $validated['defaultCurrency'],
             'timezone' => $validated['timezone'],
             'preferred_language' => $validated['preferredLanguage'],

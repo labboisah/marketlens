@@ -16,7 +16,7 @@ MarketLens publishes grant and usage-limit definitions to KernelBridge from `con
 KERNELBRIDGE_API_URL=https://kernelbridge.example/api/v1
 KERNELBRIDGE_API_TOKEN=<catalog-write-token>
 KERNELBRIDGE_PRODUCT_CODE=MARKETLENS
-MARKETLENS_ENTITLEMENT_CATALOG_REVISION=2
+MARKETLENS_ENTITLEMENT_CATALOG_REVISION=3
 ```
 
 Validate locally, then publish:
@@ -26,7 +26,7 @@ php artisan kernelbridge:publish-entitlement-catalog --check-only
 php artisan kernelbridge:publish-entitlement-catalog
 ```
 
-Revision 2 includes module and feature grants for sales/cash, inventory/supply, production, services, shareholders, monitoring/reporting, and support/integrations. Production grants cover production batches, machines, staff participation, materials/recipes, finished goods, commission allocation, and earnings settlement. Services grants cover service orders/catalog, staff assignment, commission rules, the staff earnings ledger, settlements, and inventory usage.
+Revision 3 includes module and feature grants for sales/cash, inventory/supply, production, services, shareholders, monitoring/reporting, support/integrations, and deployment/branding. Deployment grants are `marketlens.deployment-mode.single-standalone`, `marketlens.deployment-mode.multi-standalone`, and `marketlens.deployment-mode.network`. The independent branding grant is `marketlens.branding.customization`. Production grants cover production batches, machines, staff participation, materials/recipes, finished goods, commission allocation, and earnings settlement. Services grants cover service orders/catalog, staff assignment, commission rules, the staff earnings ledger, settlements, and inventory usage.
 
 The catalog also publishes branch, Business Server, Business App device, operational-user, and monthly usage-limit definitions. Monthly limits cover sales transactions, purchases, expenses, production batches, service orders, service commission allocations, staff earning transactions, staff settlements, and report exports. Usage periods are calendar months in each business's configured timezone (the application timezone, `Africa/Lagos` by default, is the fallback), not rolling 30-day windows. The Platform subscription page displays month-to-date accepted synchronized operations and the linked plan's quota. These monitoring counters do not reject operational writes on Business Server.
 
@@ -36,7 +36,7 @@ KernelBridge plan administrators set finite integer values or `unlimited` after 
 
 KernelBridge's `ProductSeeder` already registers product code `MARKETLENS`. Its generic `PlanSeeder` path also creates Basic, Professional, and Enterprise plans for non-AlignEx products, which includes MarketLens. Those generic plans use generic product-feature mappings and sample NGN annual amounts; KernelBridge's commercial documentation explicitly says these are not approved MarketLens prices. Before enabling public purchase:
 
-1. Inspect the current MarketLens product, plans, plan features, billing cycles, trial/grace values, and activation limits in the KernelBridge admin UI/database; ensure the current plan grants use the revision 2 catalog keys.
+1. Inspect the current MarketLens product, plans, plan features, billing cycles, trial/grace values, and activation limits in the KernelBridge admin UI/database; ensure the current plan grants use the revision 3 catalog keys.
 2. Replace, deactivate, or migrate generic plans that do not match the approved MarketLens catalogue. Do not leave duplicate generic and MarketLens-specific plans publicly purchasable.
 3. Set actual finance-approved prices and billing periods. Do not copy prices from other products or treat seeder values as approved.
 4. Confirm product code remains exactly `MARKETLENS`; it is the integration identifier and must not be changed to a display name or branch mode.
@@ -100,7 +100,7 @@ Existing MarketLens settings such as `PLATFORM_SYNC_BASE_URL`, `PLATFORM_SYNC_DE
 1. Confirm `MARKETLENS` is active and its public product page/details are correct.
 2. Run `php artisan db:seed --class=MarketLensPlanSeeder` in KernelBridge, then review the four visible/unpriced MarketLens plan rows. Public pricing can display them, but checkout remains blocked until each price is approved and entered.
 3. Approve plan names, slugs, descriptions, prices, currency, billing cycles, setup fees, trial/grace policy, mode bundles, shareholders inclusion, and branch/server/user limits.
-4. Confirm feature keys exactly match [the revision 2 feature guide](kernelbridge-marketlens-features.md) and are returned by the Product Integration API. Confirm the API returns the active subscription's entitlement values in the response consumed by the Platform.
+4. Confirm feature keys exactly match [the revision 3 feature guide](kernelbridge-marketlens-features.md) and are returned by the Product Integration API. Confirm the API returns the active subscription's entitlement values in the response consumed by the Platform.
 5. Confirm one-business/multiple-branch/multiple-Server activation semantics, `max-activations` mapping, replacement/deactivation behavior, and how the Platform provisions revocable Server credentials.
 6. Configure Flutterwave staging credentials and prove pending, partial, verified-full-payment, duplicate-callback, refund, and renewal behavior. Configure production credentials only after release gates pass.
 7. Issue a dedicated `MARKETLENS` Platform API credential for each environment from KernelBridge Admin → MCP using the **Platform licensing integration** preset (`licensing:account-link`). Put only the returned credential into the MarketLens Platform secret store as `KERNELBRIDGE_API_TOKEN`; do not reuse a client-installation credential.

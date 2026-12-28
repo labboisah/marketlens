@@ -31,6 +31,7 @@ class Business extends Model
         'name',
         'legal_name',
         'business_type',
+        'deployment_mode',
         'registration_number',
         'tax_number',
         'phone',

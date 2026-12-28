@@ -27,6 +27,16 @@
           <label class="block text-sm font-medium">State<input wire:model="state" class="ml-field mt-1 w-full"></label>
           <label class="block text-sm font-medium">Local government<input wire:model="localGovernmentArea" class="ml-field mt-1 w-full"></label>
           <label class="block text-sm font-medium">Business type<input wire:model="businessType" class="ml-field mt-1 w-full"></label>
+          <label class="block text-sm font-medium">Deployment mode
+            <select wire:model="deploymentMode" class="ml-field mt-1 w-full">
+              @foreach ($deploymentModes as $mode)
+                <option value="{{ $mode['key'] }}" @disabled(! $mode['available'] && $mode['key'] !== ($business->deployment_mode ?? 'network'))>
+                  {{ $mode['label'] }}{{ $mode['available'] ? '' : ' (not included in license)' }}
+                </option>
+              @endforeach
+            </select>
+            <span class="mt-1 block text-xs text-muted">Network deployments may serve multiple clients per branch; branch and server limits still apply.</span>
+          </label>
           <label class="block text-sm font-medium">Logo<input wire:model="logo" type="file" accept="image/*" class="ml-field mt-1 w-full"></label>
           <label class="block text-sm font-medium">Currency<input wire:model="defaultCurrency" class="ml-field mt-1 w-full" maxlength="3"></label>
           <label class="block text-sm font-medium">Timezone<input wire:model="timezone" class="ml-field mt-1 w-full"></label>
