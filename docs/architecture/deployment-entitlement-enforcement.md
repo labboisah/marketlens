@@ -2,11 +2,10 @@
 
 ## Status and scope
 
-This document records the agreed target behavior for enforcing Platform
-entitlements, supporting a standalone Server experience, and applying the
-selected deployment mode during Business Server activation. It is an
-implementation contract, not a claim that the desktop applications already
-enforce every requirement.
+This document records the agreed behavior and current implementation status
+for enforcing Platform entitlements, supporting a standalone Server
+experience, and applying the selected deployment mode during Business Server
+activation.
 
 The work spans:
 
@@ -178,12 +177,30 @@ policy, and representative operational writes for allowed and denied roles.
 The Business App must also be tested against a Server configured for network
 mode.
 
-## Known implementation gaps
+## Implementation status
 
-The Server review preceding this document found that its global write guard
-blocks only a `blocked` overall license state, its signed-module mapping uses
-legacy entitlement keys, and it does not read or enforce `deployment_mode`.
-The standalone multi-role Server interface and the network-mode
-administrator-only Server interface are target requirements, not verified
-current behavior. Resolve these gaps in the sibling desktop projects before
-considering the deployment grants fully enforced.
+- The Platform restricts business deployment-mode settings and Business Server
+  activation-code issuance/redemption to modes granted by the active license.
+- The Business Server persists the Platform-selected mode, validates it during
+  activation and subscription refresh, verifies bound KernelBridge entitlement
+  snapshots, and checks canonical feature grants at API and permission
+  boundaries.
+- The Server applies the connection policy to local-console sessions, remote
+  API requests, client devices, and Socket.IO sessions. Standalone mode
+  includes local POS and service-workstation screens; network mode hides those
+  transaction screens and restricts the Server console to administrators.
+- The Business App includes its session token and paired device UUID in the
+  Socket.IO handshake and revalidates the session after reconnect.
+
+The standalone POS currently supports one immediate cash or non-cash tender
+per checkout. Credit sales, split tenders, and the full Business App POS
+workflow are not yet exposed by the Server screen; do not bypass the Server's
+credit eligibility and ledger rules to add them.
+
+Focused Platform entitlement/activation tests and Business Server
+entitlement/deployment/service-workstation tests pass. Full desktop
+typecheck/build validation remains blocked by unrelated pre-existing
+`forge.config.ts`/production TypeScript errors in Business Server and a syntax
+error in the dirty Business App `ProductionPanel.tsx`. Keep those blockers
+separate from the deployment-mode implementation and resolve them before
+claiming full-project validation.
