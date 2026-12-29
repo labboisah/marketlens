@@ -25,6 +25,27 @@ The repository root is the MarketLens cloud Platform Laravel app. It is multi-te
 - The Platform manages subscriptions, businesses, branches, and Business Server devices.
 - The Platform must not become the authentication authority for operational Business Server users.
 - Only limited operational-user profiles are synchronized for reporting.
+
+## Desktop Release and Download Ownership
+
+- Follow [managed desktop downloads](docs/deployment/managed-downloads.md) as the
+  canonical artifact-publishing workflow and
+  [desktop release updates](docs/deployment/desktop-releases.md) for runtime behavior.
+- The standalone Business Server and Business App projects own their source and
+  builds. The Platform owns the prepared release catalog and distribution files
+  on its configured `downloads` disk.
+- Keep installers, ZIPs, package manifests, and other generated release artifacts
+  outside Git and the public web root. Preserve the Platform downloads disk
+  across deployments.
+- Application-Version Management selects a complete prepared package; it must
+  not accept large installer or ZIP uploads. Publish packages through the
+  approved release script/command, validate signature, version, and hashes, and
+  never overwrite an existing version directory.
+- Public download routes serve setup bundles; in-app update policies provide
+  signed installer URLs. Publish Platform support first, then Business Server,
+  then Business App, while preserving offline operations and existing business
+  data.
+
 ## Architecture Rules
 
 - Preserve the four-application architecture: Platform, Business Server, Business App,

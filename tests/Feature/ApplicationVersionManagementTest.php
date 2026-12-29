@@ -7,6 +7,7 @@ use App\Domain\Devices\Services\ShopAppActivationService;
 use App\Domain\Tenancy\Models\Branch;
 use App\Domain\Tenancy\Models\Business;
 use App\Domain\Versions\Models\ApplicationVersion;
+use App\Domain\Versions\Services\ApplicationVersionService;
 use App\Enums\AccountStatus;
 use App\Enums\ApplicationVersionStatus;
 use App\Enums\BranchStatus;
@@ -16,6 +17,7 @@ use App\Livewire\SuperAdmin\ApplicationVersionManagementPage;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 
@@ -130,6 +132,21 @@ it('blocks non-super-admin users from application-version management', function 
     $this->actingAs($owner)
         ->get(route('super-admin.application-versions'))
         ->assertForbidden();
+});
+
+it('requires a prepared package at the release service boundary', function (): void {
+    $superAdmin = applicationVersionSuperAdmin();
+
+    expect(fn () => app(ApplicationVersionService::class)->createVersion($superAdmin, [
+        'application' => 'shop_app',
+        'platform' => 'windows',
+        'architecture' => 'x64',
+        'version' => '2.0.0',
+        'release_channel' => 'stable',
+        'status' => ApplicationVersionStatus::Published,
+    ]))->toThrow(ValidationException::class);
+
+    expect(ApplicationVersion::query()->count())->toBe(0);
 });
 
 it('returns device application update metadata with signed download details', function (): void {

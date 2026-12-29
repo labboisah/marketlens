@@ -102,7 +102,7 @@ class ApplicationVersionManagementPage extends Component
             'mandatory_update' => $validated['mandatoryUpdate'] ?? false,
             'is_active' => $validated['isActive'] ?? true,
             'released_at' => $validated['releasedAt'] ?? null,
-        ], null);
+        ]);
 
         $this->reset(['platform', 'architecture', 'version', 'releaseNotes', 'minimumSupportedVersion', 'recommendedVersion', 'releasedAt', 'managedPackage']);
         $this->mandatoryUpdate = false;

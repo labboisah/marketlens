@@ -228,4 +228,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the full workflow.
 
 ## Desktop release publishing
 
-Super Admin > Application Versions hosts Windows installers and serves separate server/client manifests. See [Desktop release publishing](docs/deployment/desktop-releases.md) for endpoints, upload configuration, signing, and upgrading existing installations.
+Super Admin > Application Versions publishes Windows release policies and
+serves separate server/client manifests for packages already prepared on the
+Platform downloads disk. It does not upload installers or ZIPs. See
+[managed desktop downloads](docs/deployment/managed-downloads.md) and
+[desktop release publishing](docs/deployment/desktop-releases.md) for artifact
+staging, signing, manifests, and installed updates.

@@ -1,6 +1,27 @@
 # Managed desktop downloads
 
-The Platform serves prepared ZIPs from its own downloads folder. Application-Version Management has no file upload: select a prepared package and the application, version, channel and architecture are filled automatically.
+The Platform serves prepared ZIPs from its configured `downloads` disk.
+Application-Version Management has no file upload: it selects a complete
+prepared package already on that disk, and the application, version, channel,
+and architecture are filled automatically.
+
+## Ownership and no-upload policy
+
+Business Server and Business App source/builds belong to their standalone
+repositories. The Platform owns the release catalog and the prepared
+distribution files. A trusted Windows build/release job publishes the signed
+installer to the Platform downloads disk and creates the immutable package
+directory; the admin screen only publishes release policy and metadata for a
+package that is already present. Do not send large installers or ZIPs through
+Livewire, commit generated binaries to any repository, or place release files
+under `public/`.
+
+The downloads disk must be writable by the release-publishing process, readable
+by the Platform, and preserved across Platform deployments. Verify the installer
+signature and product version before packaging; the package manifest records
+SHA-256 and size for both the installer and ZIP. Never replace an existing
+version directory: publish a new version so existing URLs and checksums continue
+to identify the same bytes.
 
 Public links stay the same:
 - /downloads/business-server
@@ -20,16 +41,26 @@ downloads/
     business-app-2.2.0-x64-setup.exe
     business-app-2.2.0-x64.zip
 
-The files stay outside public/. Laravel selects complete packages and verifies the ZIP checksum before download. Never place credentials, source databases, private keys or customer data in this folder. Deploy this folder with the Platform; generated binaries are excluded from Git.
+The files stay outside `public/` and Git. Laravel selects complete packages and verifies package checksums before download. Never place credentials, source databases, private keys, or customer data in this folder. Deploy or persist this folder with the Platform; generated binaries are excluded from Git.
 
 ## Updating a release
 
-1. Increase the desktop version and build/test/sign its installer.
-2. On Windows run scripts/publish-download-package.ps1 with -Application business-server or business-app, -Installer pointing to the .exe, and -Channel stable or beta. It verifies the installer signature and reads its actual product version.
-3. Packaging stages a complete version directory and renames it into place. The permanent public link automatically selects the highest stable version for the architecture, or the highest beta when no stable package exists. Internal packages are never selected publicly.
-4. To offer an in-app update, open Application-Version Management, select the prepared package, set the policy/notes and publish. Its signed update URL serves the matching .exe. The public ZIP download works without a version-management record.
+1. Increase the desktop version and run the project's release checks; build and
+   sign its Windows installer.
+2. On Windows, run
+   [scripts/publish-download-package.ps1](../../scripts/publish-download-package.ps1)
+   with `-Application business-server` or `business-app`, `-Installer` pointing
+   to the `.exe`, and `-Channel stable` or `beta`. The script verifies the
+   installer signature and reads its product version before asking the Platform
+   packager to prepare the package. A trusted CI/release job may run the
+   equivalent command.
+3. Packaging stages a complete version directory and atomically publishes it to the downloads disk. The permanent public link selects the highest stable package for the architecture, or the highest beta when no stable package exists. Internal packages are never selected publicly.
+4. To offer an in-app update, open Application-Version Management, select the
+   prepared package, set release policy and notes, then publish. Its signed
+   update URL serves the matching `.exe`. The public ZIP download works without
+   a version-management record.
 
-The existing build-development-installers.ps1 now also packages successful builds into this folder. Build and package Server first, then App. It runs readiness tests and uses the previously configured local development certificate.
+The existing [build-development-installers.ps1](../../scripts/build-development-installers.ps1) also packages successful builds into this folder. Build and package Server first, then App. It runs readiness tests and uses the previously configured local development certificate.
 
 For packaging on a non-Windows deployment host after signature/version verification by the release pipeline:
 

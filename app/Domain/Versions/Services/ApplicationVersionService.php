@@ -7,16 +7,19 @@ use App\Domain\Devices\Models\Device;
 use App\Domain\Versions\Models\ApplicationVersion;
 use App\Enums\ApplicationVersionStatus;
 use App\Models\User;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
-use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class ApplicationVersionService
 {
     /** @param array<string, mixed> $data */
-    public function createVersion(User $actor, array $data, ?UploadedFile $download): ApplicationVersion
+    public function createVersion(User $actor, array $data): ApplicationVersion
     {
+        if (! is_string($data['managed_package'] ?? null) || trim($data['managed_package']) === '') {
+            throw ValidationException::withMessages(['managedPackage' => 'Select a prepared release package.']);
+        }
+
         $payload = [
             'application' => $data['application'],
             'platform' => $data['platform'] ?: null,
@@ -32,29 +35,7 @@ class ApplicationVersionService
             'released_at' => $data['released_at'] ?: null,
         ];
 
-        if ($download) {
-            $extension = $download->getClientOriginalExtension() ?: 'bin';
-            $path = $download->storeAs(
-                'application-versions/'.$payload['application'].'/'.$payload['release_channel'].'/'.$payload['version'],
-                (string) Str::uuid().'.'.$extension,
-                'local'
-            );
-            $fullPath = Storage::disk('local')->path($path);
-
-            $payload = [
-                ...$payload,
-                'download_disk' => 'local',
-                'download_path' => $path,
-                'download_original_name' => $download->getClientOriginalName(),
-                'download_mime_type' => $download->getMimeType() ?: 'application/octet-stream',
-                'download_size_bytes' => $download->getSize() ?: 0,
-                'checksum' => is_file($fullPath) ? hash_file('sha256', $fullPath) : null,
-            ];
-        }
-
-        if (! empty($data['managed_package'])) {
-            $payload = [...$payload, ...app(ManagedReleasePackages::class)->installerMetadata($data)];
-        }
+        $payload = [...$payload, ...app(ManagedReleasePackages::class)->installerMetadata($data)];
 
         $version = ApplicationVersion::query()->create($payload);
 

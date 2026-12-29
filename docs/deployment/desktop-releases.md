@@ -13,16 +13,36 @@ The existing Super Admin > Application Versions page now publishes desktop manif
 
 These endpoints expose public release metadata only; no tenant or business records. Installer downloads use signed URLs that expire after 30 minutes. A fresh check gets a fresh URL. No database migration is required for this change; it uses the existing application_versions table.
 
-On the Platform host, deploy the changed source and run php artisan optimize:clear. Configure HTTPS and the correct APP_URL (including trusted reverse-proxy HTTPS settings). Store installers on the existing local storage disk. PHP upload_max_filesize and post_max_size, and the reverse proxy body limit, must allow your installer size (up to 750 MB); configure PHP request timeouts for uploads. Livewire's temporary upload limit is now 750 MB and its upload window is 30 minutes.
+On the Platform host, deploy the changed source and run `php artisan optimize:clear`. Configure HTTPS and the correct `APP_URL` (including trusted reverse-proxy HTTPS settings). Configure the Platform `downloads` disk as persistent storage that the release publisher can write and the Platform can read. Keep generated packages outside Git and `public/`; Application-Version Management selects a prepared package and does not upload the installer or ZIP through the browser.
 
 ## Publish a release
 
-1. Increase the desktop package.json version and matching package-lock.json version. This change prepares Business Server 2.0.1 and Business App 2.0.1.
-2. Run each project's checks and npm run make on Windows, selecting the intended architecture. Set BUSINESS_UPDATE_CHANNEL for the server or MARKETLENS_UPDATE_CHANNEL for the client to stable or beta before building. The selected channel is embedded into the app; runtime environment configuration can override it.
-3. Configure WINDOWS_CERTIFICATE_FILE, WINDOWS_CERTIFICATE_PASSWORD, and WINDOWS_PUBLISHER_THUMBPRINTS in the build environment to sign each installer. Never commit credentials.
-4. In Super Admin > Application Versions, choose Business Server or Business App, enter the version, platform windows, and the exact architecture x64, arm64, or ia32. Upload the Squirrel Setup .exe from out/make, not a ZIP or .nupkg. Enter release notes and a valid minimum supported version if needed.
-5. Choose stable or beta, Published, and Active. Leave the release date empty for immediate availability, or select a past/current date. The Platform calculates SHA-256 from the uploaded installer.
-6. Open the appropriate manifest URL with ?channel=stable&platform=windows&architecture=x64. HTTP 200 returns the release; HTTP 204 means no eligible release. Draft, inactive, future, missing-file, ZIP, wrong-channel, wrong-architecture, and wrong-platform releases are excluded. The highest eligible version wins, regardless of upload order.
+1. Increase the desktop `package.json` version and matching lockfile version
+   for the application being released.
+2. Run each project's checks and `npm run make` on Windows, selecting the
+   intended architecture. Set `BUSINESS_UPDATE_CHANNEL` for the Server or
+   `MARKETLENS_UPDATE_CHANNEL` for the App to `stable` or `beta` before building.
+   The selected channel is embedded into the app; runtime environment
+   configuration can override it.
+3. Configure `WINDOWS_CERTIFICATE_FILE`, `WINDOWS_CERTIFICATE_PASSWORD`, and
+   `WINDOWS_PUBLISHER_THUMBPRINTS` in the build environment to sign each
+   installer. Never commit credentials.
+4. Publish the signed Squirrel Setup `.exe` to the Platform downloads disk
+   through
+   [scripts/publish-download-package.ps1](../../scripts/publish-download-package.ps1)
+   or the equivalent `php artisan releases:pack` command after the trusted
+   release process verifies the signature and product version. The packager
+   creates an immutable version directory containing the installer, setup ZIP,
+   requirements, setup templates, and checksums.
+5. In Super Admin > Application Versions, select the prepared package, enter
+   release notes and any valid minimum/recommended version, then set channel,
+   status, active state, and release date. Do not upload the installer or ZIP in
+   this screen.
+6. Open the appropriate manifest URL with
+   `?channel=stable&platform=windows&architecture=x64`. HTTP 200 returns the
+   release; HTTP 204 means no eligible release. Draft, inactive, future,
+   missing-file, wrong-channel, wrong-architecture, and wrong-platform releases
+   are excluded. The highest eligible version wins, regardless of upload order.
 
 Publishing Business Server and Business App releases is independent. Keep local APIs compatible during staged rollouts. Database migrations belong to the Business Server and must preserve operational data. Update checks never authorize deleting sales or resetting databases.
 
@@ -46,7 +66,7 @@ Deploy the Platform changes first. For an older installed Business Server, set B
 
 Update the Business Server before clients: old server code may send its own installer policy to clients. If an existing client cannot use the corrected update flow, run the new Business App Setup .exe once over the existing installation. Preserve its user-data directory and activation settings. Subsequent releases use the in-app updater. Do not uninstall or clear business data to update.
 
-This implementation does not deploy the Platform, upload a release, or install software onto operational machines by itself. Before production rollout, test an installer on a spare Windows machine with a copied test database, including restart, activation persistence, backup restoration, and a failed-download retry.
+Building the desktop applications does not deploy the Platform, publish a package to its downloads disk, or install software onto operational machines. Before production rollout, test an installer on a spare Windows machine with a copied test database, including restart, activation persistence, backup restoration, and a failed-download retry.
 
 ## Production release gate (2.0.1)
 
@@ -58,7 +78,7 @@ The public and owner-sidebar download menus resolve `/downloads/business-server`
 
 Before publishing: build with the real signing certificate; inspect the resulting signature/publisher and checksum; test clean install, upgrade over the previous version, restart, persistent identity/configuration, rollback/recovery, offline operation, interrupted download, and pairing on spare Windows machines. Verify representative database migrations and the post-update snapshot cutoff. Publish Platform support first, then Business Server, then Business App. Promote a small pilot before broad rollout.
 
-A source build is not evidence that a signed installer was made or deployed. Production APP_URL/HTTPS, reverse-proxy upload limits, private offsite storage credentials/lifecycle, monitoring, a real certificate, and installed upgrade/recovery acceptance remain deployment prerequisites.
+A source build is not evidence that a signed installer was made or deployed. Production `APP_URL`/HTTPS, persistent downloads storage and its retention/backup policy, monitoring, a real certificate, and installed upgrade/recovery acceptance remain deployment prerequisites.
 
 ## Downloadable client setup templates
 
