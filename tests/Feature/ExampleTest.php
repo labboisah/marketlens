@@ -2,10 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Billing\Models\Plan;
+use Database\Seeders\PlanSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class ExampleTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_welcome_route_loads(): void
     {
         $response = $this->get('/');
@@ -50,7 +55,7 @@ class ExampleTest extends TestCase
             ->assertSee('Business types')
             ->assertSee('Offline-first')
             ->assertSee('Remote monitoring')
-            ->assertSee('Pricing preview')
+            ->assertSee('Choose a plan that fits your business')
             ->assertSee('FAQ')
             ->assertSee('Contact');
     }
@@ -104,22 +109,33 @@ class ExampleTest extends TestCase
             ->assertSee('Spare-parts businesses');
     }
 
-    public function test_remote_monitoring_demonstration_metrics_exist(): void
+    public function test_welcome_page_shows_database_configured_plan_pricing(): void
     {
+        $this->seed(PlanSeeder::class);
+
         $response = $this->get('/');
 
         $response
             ->assertOk()
-            ->assertSee('Demonstration data')
-            ->assertSee('Today&#039;s sales', false)
-            ->assertSee('Cash received')
-            ->assertSee('Transfer payments')
-            ->assertSee('Expenses')
-            ->assertSee('Gross profit')
-            ->assertSee('Low-stock products')
-            ->assertSee('Customer debt')
-            ->assertSee('Cashier shortage')
-            ->assertSee('Last synchronization');
+            ->assertSee('Prices and trial periods below come from the active plans configured in MarketLens.')
+            ->assertSee('NGN 15,000')
+            ->assertSee('NGN 150,000')
+            ->assertSee('Basic')
+            ->assertDontSee('NGN 842,500')
+            ->assertDontSee('Demonstration data');
+    }
+
+    public function test_inactive_plans_are_not_shown_on_the_welcome_page(): void
+    {
+        $this->seed(PlanSeeder::class);
+        Plan::query()->where('slug', 'basic')->update(['is_active' => false]);
+
+        $response = $this->get('/');
+
+        $response
+            ->assertOk()
+            ->assertDontSee('Start Basic')
+            ->assertSee('Start Standard');
     }
 
     public function test_faq_questions_exist(): void

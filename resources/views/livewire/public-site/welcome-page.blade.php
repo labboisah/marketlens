@@ -55,17 +55,6 @@
       'Bookstores',
   ];
 
-  $metrics = [
-      ['label' => 'Today\'s sales', 'value' => 'NGN 842,500', 'tone' => 'information'],
-      ['label' => 'Cash received', 'value' => 'NGN 421,200', 'tone' => 'success'],
-      ['label' => 'Transfer payments', 'value' => 'NGN 386,800', 'tone' => 'teal'],
-      ['label' => 'Expenses', 'value' => 'NGN 54,600', 'tone' => 'warning'],
-      ['label' => 'Gross profit', 'value' => 'NGN 183,900', 'tone' => 'success'],
-      ['label' => 'Low-stock products', 'value' => '18', 'tone' => 'danger'],
-      ['label' => 'Customer debt', 'value' => 'NGN 96,400', 'tone' => 'warning'],
-      ['label' => 'Cashier shortage', 'value' => 'NGN 2,300', 'tone' => 'danger'],
-      ['label' => 'Last synchronization', 'value' => 'Today, 3:42 PM', 'tone' => 'information'],
-  ];
 @endphp
 
 <div>
@@ -103,22 +92,22 @@
         <div class="flex items-center justify-between border-b border-border pb-4">
           <div>
             <p class="text-sm font-semibold text-foreground">Owner dashboard</p>
-            <p class="text-xs text-muted">Demonstration interface preview</p>
+            <p class="text-xs text-muted">Your synced business data appears here after sign-in</p>
           </div>
-          <x-public.status-badge tone="success">Synced 3:42 PM</x-public.status-badge>
+          <x-public.status-badge tone="information">Owner dashboard</x-public.status-badge>
         </div>
         <div class="mt-5 grid gap-3 sm:grid-cols-3">
           <div class="rounded-lg border border-border bg-background p-4">
             <p class="text-xs text-muted">Sales</p>
-            <p class="mt-2 text-xl font-bold">NGN 842k</p>
+            <p class="mt-2 text-sm font-semibold">Synced totals</p>
           </div>
           <div class="rounded-lg border border-border bg-background p-4">
-            <p class="text-xs text-muted">Low stock</p>
-            <p class="mt-2 text-xl font-bold">18 items</p>
+            <p class="text-xs text-muted">Inventory</p>
+            <p class="mt-2 text-sm font-semibold">Stock alerts</p>
           </div>
           <div class="rounded-lg border border-border bg-background p-4">
             <p class="text-xs text-muted">Branches</p>
-            <p class="mt-2 text-xl font-bold">4 active</p>
+            <p class="mt-2 text-sm font-semibold">Branch reports</p>
           </div>
         </div>
         <div class="mt-5 grid gap-3">
@@ -129,11 +118,11 @@
         <div class="mt-5 grid gap-3 sm:grid-cols-2">
           <div class="rounded-lg border border-border bg-background p-4">
             <p class="text-sm font-semibold">Branch comparison</p>
-            <p class="mt-2 text-xs leading-5 text-muted">Main branch is 18% ahead of yesterday.</p>
+            <p class="mt-2 text-xs leading-5 text-muted">Compare performance using synchronized branch records.</p>
           </div>
           <div class="rounded-lg border border-border bg-background p-4">
             <p class="text-sm font-semibold">Security alerts</p>
-            <p class="mt-2 text-xs leading-5 text-muted">Two manager approvals pending review.</p>
+            <p class="mt-2 text-xs leading-5 text-muted">Review important activity reported by your business.</p>
           </div>
         </div>
       </div>
@@ -262,41 +251,50 @@
     </div>
   </section>
 
-  <section id="remote-monitoring" class="bg-surface py-16">
+  <section id="pricing" class="bg-surface py-16">
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
       <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <x-public.section-heading
-          eyebrow="Remote monitoring"
-          title="Owner dashboard demonstration data"
-          description="These metrics are clearly marked as sample data for the public welcome page."
+          eyebrow="Plans and pricing"
+          title="Choose a plan that fits your business"
+          description="Prices and trial periods below come from the active plans configured in MarketLens."
         />
-        <x-public.status-badge tone="warning">Demonstration data</x-public.status-badge>
+        <a href="{{ route('public.pricing') }}" class="text-sm font-semibold text-accent hover:underline">Compare all plan features</a>
       </div>
-      <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        @foreach ($metrics as $metric)
-          <article class="rounded-lg border border-border bg-background p-5 shadow-sm">
-            <div class="flex items-start justify-between gap-3">
-              <p class="text-sm font-medium text-muted">{{ $metric['label'] }}</p>
-              <x-public.status-badge :tone="$metric['tone']">Demo</x-public.status-badge>
-            </div>
-            <p class="mt-3 text-2xl font-bold text-foreground">{{ $metric['value'] }}</p>
-          </article>
-        @endforeach
-      </div>
-    </div>
-  </section>
-
-  <section id="pricing" class="border-y border-border bg-background py-16">
-    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-      <x-public.section-heading
-        eyebrow="Pricing preview"
-        title="Plan previews before final payment integration"
-        description="These cards show intended subscription tiers only. Payment integration and final pricing are not implemented yet."
-      />
       <div class="mt-8 grid gap-4 md:grid-cols-3">
-        <x-public.pricing-card name="Starter" price="Preview" description="For one branch getting started.">Business Server, local users, products, sales, expenses, and basic synchronization.</x-public.pricing-card>
-        <x-public.pricing-card name="Growth" price="Preview" description="For expanding retail teams." featured>Multiple Business Apps, owner dashboards, branch reports, and alerts.</x-public.pricing-card>
-        <x-public.pricing-card name="Multi-branch" price="Preview" description="For businesses comparing branches.">Branch comparison, consolidated summaries, device activation, and monitoring access.</x-public.pricing-card>
+        @forelse ($plans as $planName => $planGroup)
+          @php
+            $monthlyPlan = $planGroup->firstWhere('billing_interval', 'monthly');
+            $annualPlan = $planGroup->firstWhere('billing_interval', 'annual');
+            $displayPlan = $monthlyPlan ?? $annualPlan ?? $planGroup->first();
+          @endphp
+          <article class="rounded-lg border border-border bg-background p-5 shadow-sm">
+            <h3 class="text-lg font-semibold text-foreground">{{ $planName }}</h3>
+            <p class="mt-2 min-h-12 text-sm leading-6 text-muted">{{ $displayPlan->description }}</p>
+            <div class="mt-5 grid gap-3 sm:grid-cols-2">
+              @if ($monthlyPlan)
+                <div class="rounded-md border border-border bg-surface p-3">
+                  <p class="text-xs font-semibold uppercase text-muted">Monthly</p>
+                  <p class="mt-1 text-lg font-bold text-foreground">{{ $monthlyPlan->display_price }}</p>
+                </div>
+              @endif
+              @if ($annualPlan)
+                <div class="rounded-md border border-border bg-surface p-3">
+                  <p class="text-xs font-semibold uppercase text-muted">Annual</p>
+                  <p class="mt-1 text-lg font-bold text-foreground">{{ $annualPlan->display_price }}</p>
+                </div>
+              @endif
+            </div>
+            <p class="mt-4 text-sm text-muted">{{ $displayPlan->trial_days }}-day trial</p>
+            <a href="{{ route('register', ['plan' => $displayPlan->slug]) }}" class="mt-5 inline-flex h-10 w-full items-center justify-center rounded-md bg-accent px-4 text-sm font-semibold text-white">
+              Start {{ $planName }}
+            </a>
+          </article>
+        @empty
+          <div class="rounded-lg border border-border bg-background p-5 text-sm text-muted">
+            Plans are being configured. Please check the pricing page later.
+          </div>
+        @endforelse
       </div>
     </div>
   </section>
