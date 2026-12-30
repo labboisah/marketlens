@@ -32,7 +32,7 @@ return [
 
         'downloads' => [
             'driver' => 'local',
-            'root' => base_path('downloads'),
+            'root' => env('DOWNLOADS_PATH', base_path('downloads')),
             'throw' => false,
         ],
 

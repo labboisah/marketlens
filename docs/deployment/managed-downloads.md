@@ -23,6 +23,45 @@ SHA-256 and size for both the installer and ZIP. Never replace an existing
 version directory: publish a new version so existing URLs and checksums continue
 to identify the same bytes.
 
+## VPS storage and SSH transfer
+
+The `downloads/` payload is intentionally ignored by Git. Do not add installers,
+release ZIPs, or generated package manifests to Git or Git LFS. Installing Git
+LFS on a VPS does not transfer untracked or ignored package files.
+
+For release-based VPS deployments, set `DOWNLOADS_PATH` in the Platform's
+runtime environment to a persistent directory outside individual release
+directories, for example `/var/lib/marketlens/downloads`. The `downloads` disk
+uses that path; if it is unset, local development uses the repository's
+`downloads/` directory. After changing the runtime configuration, run
+`php artisan optimize:clear`.
+
+Build and verify the signed installer on the trusted build machine, then run
+the release publisher there. It creates the complete package, including
+`release.json`. The desktop build's Squirrel `RELEASES` file is not this
+Platform manifest and is not sufficient for package discovery. Copy the
+complete application/channel/version/architecture directory to the matching
+path under `DOWNLOADS_PATH` using SSH/SCP or an equivalent authenticated
+artifact transfer. The Platform only lists packages whose manifest, installer,
+ZIP, recorded sizes, and checksums validate.
+
+Example from Windows PowerShell after publishing a package locally:
+
+    $sshTarget = 'deploy@your-vps'
+    $remoteDownloads = '/var/lib/marketlens/downloads'
+    $application = 'business-app'
+    $channel = 'beta'
+    $version = '2.3.1'
+    $architecture = 'x64'
+    $remoteParent = "$remoteDownloads/$application/$channel/$version"
+    ssh $sshTarget "mkdir -p '$remoteParent'"
+    scp -r ".\downloads\$application\$channel\$version\$architecture" "${sshTarget}:$remoteParent/"
+
+Replace the example application and version with the package you just
+published. Configure the Platform's `DOWNLOADS_PATH` to the same persistent
+directory, then refresh cached configuration before checking Application-Version
+Management.
+
 Public links stay the same:
 - /downloads/business-server
 - /downloads/business-app
